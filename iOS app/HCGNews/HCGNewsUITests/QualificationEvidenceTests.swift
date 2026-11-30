@@ -21,6 +21,8 @@ final class QualificationEvidenceTests: XCTestCase {
     }
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    /// "ipad", "iphone-small" (4.7- to 5.4-inch class) or "iphone", for evidence file names.
+    private var device: String { isPad ? "ipad" : (UIScreen.main.bounds.width < 380 ? "iphone-small" : "iphone") }
 
     private func element(containing text: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
@@ -28,7 +30,7 @@ final class QualificationEvidenceTests: XCTestCase {
 
     private func capture(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "\(isPad ? "ipad" : "iphone")-\(name)"
+        attachment.name = "\(device)-\(name)"
         attachment.lifetime = .keepAlways
         add(attachment)
     }
@@ -58,14 +60,19 @@ final class QualificationEvidenceTests: XCTestCase {
             let tag = "\(edition)-\(appearance)"
             let app = launch(edition: edition, appearance: appearance)
             XCTAssertTrue(element(containing: "Fixture headline", in: app).waitForExistence(timeout: 15), "\(tag): Home loads")
-            let editionName = edition == "future" ? "Future Edition" : "Classic Edition"
-            XCTAssertTrue(element(containing: editionName, in: app).waitForExistence(timeout: 5), "\(tag): masthead names the edition")
-            XCTAssertTrue(app.images["HCG"].firstMatch.exists || element(containing: "HCG News", in: app).exists, "\(tag): wordmark present")
+            let masthead = app.descendants(matching: .any)["masthead-\(edition)"]
+            XCTAssertTrue(masthead.waitForExistence(timeout: 5), "\(tag): the edition's masthead")
+            XCTAssertEqual(masthead.label, "HCG News", "\(tag): wordmark read as HCG News")
             sleep(1)
             capture(app, "01-home-\(tag)")
             app.swipeUp()
             capture(app, "02-home-cards-\(tag)")
-            app.swipeDown(); app.swipeDown()
+            let panel = app.descendants(matching: .any)["home-brand-panel"]
+            var swipes = 0
+            while !panel.exists && swipes < 15 { app.swipeUp(); swipes += 1 }
+            for _ in 0..<3 { app.swipeUp() }
+            capture(app, "02b-home-end-\(tag)")
+            for _ in 0..<(swipes + 6) { app.swipeDown() }
 
             let card = app.descendants(matching: .any).matching(identifier: "article-card").firstMatch
             if card.waitForExistence(timeout: 5) {
@@ -139,7 +146,7 @@ final class QualificationEvidenceTests: XCTestCase {
         }
         XCTAssertTrue(icon.exists, "the HCG News icon is installed with its display name")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = "\(isPad ? "ipad" : "iphone")-10-home-screen-icon"
+        shot.name = "\(device)-10-home-screen-icon"
         shot.lifetime = .keepAlways
         add(shot)
     }
@@ -178,7 +185,7 @@ final class QualificationEvidenceTests: XCTestCase {
                 let bars = barFrames(in: app)
                 let lightWithTabBar = appearance == "light" && app.tabBars.firstMatch.exists
                 let hierarchy = XCTAttachment(string: app.debugDescription)
-                hierarchy.name = "\(isPad ? "ipad" : "iphone")-accessibility-hierarchy-\(tag)-\(screen)"
+                hierarchy.name = "\(device)-accessibility-hierarchy-\(tag)-\(screen)"
                 hierarchy.lifetime = .keepAlways
                 add(hierarchy)
                 var toMeasure: [(line: String, element: XCUIElement)] = []
@@ -221,7 +228,7 @@ final class QualificationEvidenceTests: XCTestCase {
                 Reported, not gating: \(advisory.count)
                 \(advisory.joined(separator: "\n"))
                 """)
-            report.name = "\(isPad ? "ipad" : "iphone")-accessibility-audit-\(tag)"
+            report.name = "\(device)-accessibility-audit-\(tag)"
             report.lifetime = .keepAlways
             add(report)
             app.terminate()

@@ -8,15 +8,20 @@ struct EditorialLabel: View {
     let type: EditorialType
 
     var body: some View {
-        let colour: Color = type == .sponsored ? Palette.warning : (type == .announcement ? Palette.silver : Palette.secondaryText)
+        let sponsored = type == .sponsored
         Text(type.label.uppercased())
             .font(Typography.sans(.caption2, weight: .semibold))
             .tracking(0.4)
-            .foregroundStyle(colour)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(colour.opacity(0.6), lineWidth: 1))
-            .accessibilityLabel(type == .sponsored ? "Sponsored content" : type.label)
+            .foregroundStyle(sponsored ? Palette.warning : Palette.secondaryText)
+            .padding(.horizontal, sponsored ? 6 : 0)
+            .padding(.vertical, sponsored ? 2 : 0)
+            // Paid content stays unmistakable; other types are a quiet eyebrow, not a box.
+            .overlay {
+                if sponsored {
+                    RoundedRectangle(cornerRadius: 2).strokeBorder(Palette.warning.opacity(0.7), lineWidth: 1)
+                }
+            }
+            .accessibilityLabel(sponsored ? "Sponsored content" : type.label)
     }
 }
 
@@ -37,8 +42,15 @@ struct KickerLine: View {
             : AnyLayout(HStackLayout(spacing: 8))
         layout {
             if let sectionName {
-                Text(sectionName.uppercased()).font(Typography.kicker).foregroundStyle(Palette.silver)
+                Text(sectionName.uppercased())
+                    .font(Typography.sans(.caption2, weight: .semibold))
+                    .tracking(0.4)
+                    .foregroundStyle(Palette.silver)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if sectionName != nil, let editorialType, editorialType != .sponsored, !typeSize.isAccessibilitySize {
+                Text("·").font(Typography.sans(.caption2, weight: .semibold)).foregroundStyle(Palette.silver)
+                    .accessibilityHidden(true)
             }
             if let editorialType { EditorialLabel(type: editorialType) }
             if isDemo {
@@ -111,28 +123,31 @@ struct LeadArticleCard: View {
         layout {
             Group {
                 if let image = summary.image {
-                    ArticleImageView(image: image, cornerRadius: 0, fillAspect: 16.0 / 10.0, placeholderSection: summary.section?.name)
+                    // The whole picture at its own proportions: featured artwork often carries its
+                    // own headline and lettering, which a crop would cut.
+                    ArticleImageView(image: image, maxHeight: sideBySide ? 420 : 440, cornerRadius: 0)
                 } else {
                     MediaPlaceholder(section: summary.section?.name).aspectRatio(16.0 / 10.0, contentMode: .fit)
                 }
             }
             .frame(maxWidth: sideBySide ? 560 : .infinity)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 KickerLine(editorialType: summary.editorialType, sectionName: summary.section?.name,
                            restricted: summary.access == .restricted, download: download, isDemo: summary.isDemo)
                 Text(summary.headline)
-                    .font(Typography.headline(wide ? .largeTitle : .title, weight: .semibold))
+                    .font(Typography.headline(wide ? .title : .title2, weight: .semibold))
                     .foregroundStyle(Palette.primaryText)
                     .fixedSize(horizontal: false, vertical: true)
                 if let standfirst = summary.standfirst {
                     Text(standfirst)
-                        .font(Typography.sans(.body))
+                        .font(Typography.sans(.subheadline))
                         .foregroundStyle(Palette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 3)
                 }
                 MetaLine(summary: summary)
+                    .padding(.top, 2)
             }
-            .padding(wide ? 24 : 16)
+            .padding(wide ? 20 : 14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .editorialCard(edition)
@@ -157,16 +172,17 @@ struct StreamCard: View {
         VStack(alignment: .leading, spacing: 0) {
             Group {
                 if let image = summary.image {
-                    ArticleImageView(image: image, cornerRadius: 0, fillAspect: 16.0 / 10.0, placeholderSection: summary.section?.name)
+                    ArticleImageView(image: image, cornerRadius: 0, fillAspect: 16.0 / 10.0,
+                                     placeholderSection: summary.section?.name, fitsWhole: true)
                 } else {
                     MediaPlaceholder(section: summary.section?.name).aspectRatio(16.0 / 10.0, contentMode: .fit)
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 KickerLine(editorialType: summary.editorialType, sectionName: summary.section?.name,
                            restricted: summary.access == .restricted, download: download, isDemo: summary.isDemo)
                 Text(summary.headline)
-                    .font(Typography.headline(.title3))
+                    .font(Typography.headline(.headline))
                     .foregroundStyle(Palette.primaryText)
                     .fixedSize(horizontal: false, vertical: true)
                 if let standfirst = summary.standfirst {
@@ -177,8 +193,9 @@ struct StreamCard: View {
                 }
                 Spacer(minLength: 0)
                 MetaLine(summary: summary)
+                    .padding(.top, 2)
             }
-            .padding(16)
+            .padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .editorialCard(edition)
@@ -276,8 +293,8 @@ struct FeedHeader: View {
             }
             Rectangle().fill(edition == .classic ? Palette.primaryText : Palette.separator).frame(height: edition == .classic ? 2 : 1)
         }
-        .padding(.top, 26)
-        .padding(.bottom, 4)
+        .padding(.top, 20)
+        .padding(.bottom, 2)
     }
 }
 

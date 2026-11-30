@@ -145,7 +145,7 @@ struct RegularRootView: View {
             .navigationTitle("HCG News")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    NewsWordmark(logoHeight: 20)
+                    NewsWordmark(logoHeight: 20, scalesWithText: false)
                 }
             }
             .task { await env.sections.loadIfNeeded() }

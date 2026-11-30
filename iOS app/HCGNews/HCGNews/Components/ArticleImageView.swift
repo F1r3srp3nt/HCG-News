@@ -107,6 +107,9 @@ struct ArticleImageView: View {
     var fillAspect: CGFloat? = nil
     /// Section name for the placeholder when a fill-frame image is missing.
     var placeholderSection: String? = nil
+    /// With `fillAspect`: show the whole image inside the frame (letterboxed) instead of cropping
+    /// it. For editorial artwork that carries its own headline or lettering.
+    var fitsWhole = false
 
     @Environment(\.offlineImageResolver) private var resolver
     @State private var loaded: UIImage?
@@ -121,7 +124,10 @@ struct ArticleImageView: View {
                     .frame(maxWidth: .infinity)
                     .overlay {
                         if let loaded {
-                            Image(uiImage: loaded).resizable().aspectRatio(contentMode: .fill)
+                            ZStack {
+                                if fitsWhole { Palette.surface }
+                                Image(uiImage: loaded).resizable().aspectRatio(contentMode: fitsWhole ? .fit : .fill)
+                            }
                         } else if failed {
                             MediaPlaceholder(section: placeholderSection)
                         } else {

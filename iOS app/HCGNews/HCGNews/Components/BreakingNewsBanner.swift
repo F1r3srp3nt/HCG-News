@@ -3,8 +3,9 @@ import Accessibility
 import NewsCore
 import NewsAppModel
 
-/// The website's breaking-news ticker: a red bar with "BREAKING" and one headline at a
-/// time, only from articles the publication explicitly flags as breaking.
+/// Breaking news: a compact inset card with a red "BREAKING" label and one headline at a time,
+/// only from articles the publication explicitly flags as breaking. It stays quieter than the
+/// featured story: a red label and edge, not a full-width red bar.
 ///
 /// With several breaking stories it advances every 7 seconds, like the website, except
 /// when Reduce Motion or VoiceOver is on, or the reader paused it. Pause/Play and Next are
@@ -16,10 +17,13 @@ struct BreakingNewsBanner: View {
 
     static let interval: Duration = .seconds(7)
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var paused = false
+
+    /// Reduce Motion, or its development-fixture override (UI tests can't switch the system setting).
+    private var reduceMotion: Bool { systemReduceMotion || MotionOverride.reduceMotion }
 
     private var autoAdvances: Bool { carousel.hasMultiple && !paused && !reduceMotion && !voiceOver }
 
@@ -30,16 +34,23 @@ struct BreakingNewsBanner: View {
                 : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
             layout {
                 Text((current.breaking?.label ?? "Breaking").uppercased())
-                    .font(Typography.sans(.caption, weight: .bold))
-                    .tracking(0.4)
+                    .font(Typography.sans(.caption2, weight: .bold))
+                    .tracking(0.5)
+                    .foregroundStyle(Palette.onBreaking)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Palette.breaking))
                     .fixedSize()
                     .accessibilityHidden(true)
                 Button { open(current) } label: {
                     Text(current.headline)
-                        .font(Typography.sans(.subheadline, weight: .medium))
+                        .font(Typography.sans(.subheadline, weight: .semibold))
+                        .foregroundStyle(Palette.primaryText)
                         .multilineTextAlignment(.leading)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .id(current.id)
@@ -48,13 +59,20 @@ struct BreakingNewsBanner: View {
                 .accessibilityHint(carousel.hasMultiple ? "\(carousel.positionLabel). Opens the article." : "Opens the article.")
                 if carousel.hasMultiple { controls }
             }
-            .foregroundStyle(Palette.onBreaking)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .foregroundStyle(Palette.primaryText)
+            .padding(.leading, 14)
+            .padding(.trailing, carousel.hasMultiple ? 2 : 12)
+            .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.breaking)
+            .background(Palette.surface)
+            .overlay(alignment: .leading) {
+                Rectangle().fill(Palette.breaking).frame(width: 3).accessibilityHidden(true)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.separator, lineWidth: 1))
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Breaking news")
+            .accessibilityIdentifier("breaking-banner")
             .task(id: TickerKey(id: current.id, running: autoAdvances)) {
                 guard autoAdvances else { return }
                 try? await Task.sleep(for: Self.interval)
@@ -88,5 +106,17 @@ struct BreakingNewsBanner: View {
         if let headline = carousel.current?.headline {
             AccessibilityNotification.Announcement("Breaking: \(headline)").post()
         }
+    }
+}
+
+/// Development-fixture override for Reduce Motion, so UI tests can check the reduced-motion
+/// behaviour. Always off in Release builds.
+enum MotionOverride {
+    static var reduceMotion: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["HCGNEWS_UI_TEST_REDUCE_MOTION"] == "1"
+        #else
+        return false
+        #endif
     }
 }

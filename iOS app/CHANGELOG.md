@@ -2,6 +2,31 @@
 
 Version numbers change only on purpose and are recorded here: `MARKETING_VERSION` (`CURRENT_PROJECT_VERSION`). None of these builds has been released, uploaded to TestFlight or submitted.
 
+## Unreleased: Home screen cleanup (presentation only, 30 November 2026)
+
+- **Official wordmark.** The Future Edition shows the HCG NEWS wordmark (the supplied transparent artwork, trimmed to its glow, never recoloured or blended) in the navigation bar. It is the only masthead on Home. VoiceOver reads it as "HCG News". The Classic Edition keeps its black-and-white HCG mark.
+- **Stories first.**
+  - The second in-feed masthead is gone. The date and publisher are now one quiet line.
+  - "The future of information" panel moves below the stories.
+  - The edition label is no longer on Home; it remains in Settings.
+- **Categories.** A compact, scrollable chip row. "Top stories" is selected, and each section opens its feed.
+- **Breaking.**
+  - A compact inset card with a red label, instead of a full-width red bar.
+  - Still shown only for articles the publication flags as breaking.
+  - Pause and Next stay at 44 pt, and it never moves by itself under Reduce Motion.
+- **Cards.**
+  - The featured image is shown whole at its own proportions, so artwork with lettering isn't cropped.
+  - Stream images fit whole within the 16:10 frame.
+  - Headlines are smaller (featured: title 2; stream: headline).
+  - Metadata has more room, and type badges are quiet text (sponsored content keeps its outline).
+- **Tab bar.**
+  - On iOS 26, content behind the floating tab bar is fully obscured, so labels stay legible.
+  - Feeds and the reader scroll their last content clear of the bar.
+- **Qualification.**
+  - Adds a small-iPhone simulator.
+  - New tests for the single masthead, chip selection, breaking size, Reduce Motion and tab-bar clearance.
+  - A Release Simulator build artifact you can install and test.
+
 ## 1.0.0 (3) — 27 November 2026 — release candidate (not submitted)
 
 Version raised from 0.2.0 (2) to **1.0.0 (3)** for the first App Store submission. Nothing was uploaded to TestFlight or the App Store.

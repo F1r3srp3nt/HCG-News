@@ -40,6 +40,8 @@ struct SectionsView: View {
                 .refreshable { await model.reload() }
             }
         }
+        .contentMargins(.bottom, 16, for: .scrollContent)
+        .tabBarLegibleOverContent()
         .screenBackground()
         .navigationTitle("Sections")
         .task { await model.loadIfNeeded() }
@@ -112,6 +114,8 @@ struct SectionFeedView: View {
             .onAppear { if let anchor = model.scrollAnchor { proxy.scrollTo(anchor, anchor: .center) } }
         }
         .refreshable { await model.reload() }
+        .contentMargins(.bottom, 16, for: .scrollContent)
+        .tabBarLegibleOverContent()
         .screenBackground()
         .navigationTitle(name)
         .task { await model.loadIfNeeded() }

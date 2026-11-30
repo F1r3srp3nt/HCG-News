@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [iphone, ipad]
+        device: [iphone, iphone-small, ipad]
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode 26 and a simulator
@@ -127,4 +127,41 @@ jobs:
           path: |
             release-audit.md
             archive.log
+          retention-days: 30
+
+  simulator-app:
+    name: Release build for Simulator (testable)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Build (Release, iOS Simulator, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build -project "$PROJECT" -scheme HCGNews -configuration Release \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath SimDerivedData \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee simulator-build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" | tail -50
+          APP=$(find SimDerivedData/Build/Products/Release-iphonesimulator -maxdepth 1 -name "HCGNews.app" | head -1)
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" "$APP/Info.plist"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" HCGNews-Simulator-Release.zip
+          cat > INSTALL.txt <<'TXT'
+          HCG News: Release build for the iOS Simulator (Xcode 26). Live publication, no development fixtures.
+          1. Unzip HCGNews-Simulator-Release.zip.
+          2. Open Simulator (Xcode > Open Developer Tool > Simulator) and boot an iPhone running iOS 26.
+          3. Drag HCGNews.app onto the simulator window, or run: xcrun simctl install booted HCGNews.app
+          It is unsigned and runs only in the Simulator. For a physical iPhone, build the branch in Xcode with your team.
+          TXT
+      - name: Upload Simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: HCGNews-Simulator-Release
+          path: |
+            HCGNews-Simulator-Release.zip
+            INSTALL.txt
+            simulator-build.log
           retention-days: 30

@@ -11,23 +11,32 @@ struct HomeView: View {
         let home = env.home
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: 0) {
-                    Masthead()
-                    SectionStrip()
-                        .padding(.horizontal, sizeClass == .regular ? 32 : 16)
+                // The one masthead is the wordmark in the navigation bar. Above the stories only a
+                // quiet dateline, the sections and (when the publication flags one) breaking news.
+                VStack(alignment: .leading, spacing: 0) {
+                    HomeDateline()
+                        .padding(.horizontal, gutter)
+                        .padding(.top, 4)
+                    SectionChips()
+                        .padding(.top, 8)
                     if home.breaking.current != nil {
                         BreakingNewsBanner(carousel: Bindable(home).breaking) { article in
                             home.scrollAnchor = article.id
                             router.open(.article(article.id))
                         }
+                        .padding(.horizontal, gutter)
+                        .padding(.top, 4)
                     }
                     content(home: home)
-                        .padding(.horizontal, sizeClass == .regular ? 32 : 16)
-                        .padding(.bottom, 32)
+                        .padding(.horizontal, gutter)
+                        .padding(.bottom, 24)
                         .frame(maxWidth: 1040)
                         .frame(maxWidth: .infinity)
                 }
             }
+            // Room for the last story and the footer to scroll clear of the floating tab bar.
+            .contentMargins(.bottom, 24, for: .scrollContent)
+            .tabBarLegibleOverContent()
             .refreshable { await home.reload() }
             .onAppear {
                 // Restore the reader's place when returning from an article or after a layout change.
@@ -46,6 +55,8 @@ struct HomeView: View {
             await env.sections.loadIfNeeded()
         }
     }
+
+    private var gutter: CGFloat { sizeClass == .regular ? 32 : 16 }
 
     @ViewBuilder
     private func content(home: HomeModel) -> some View {
@@ -104,6 +115,11 @@ struct HomeView: View {
                         .padding(.vertical, 20)
                 }
             }
+            if !content.isEmpty {
+                BrandPanel()
+                    .padding(.top, 28)
+                    .accessibilityIdentifier("home-brand-panel")
+            }
         }
         .frame(maxWidth: wide ? 1040 : 760, alignment: .leading)
     }
@@ -129,31 +145,76 @@ struct HomeView: View {
     }
 }
 
-/// Category navigation, as in the website header: the publication's own sections as
-/// quiet text links, scrolling horizontally, over a hairline.
-struct SectionStrip: View {
+/// Categories: a compact, horizontally scrolling row of chips. "Top stories" (this feed) is
+/// selected; each section opens its own feed. The row runs to the screen edge with a fade, so
+/// it reads as scrollable.
+struct SectionChips: View {
     @Environment(NewsAppEnvironment.self) private var env
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        if case .loaded(let nodes) = env.sections.state, !nodes.isEmpty {
-            VStack(spacing: 0) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 20) {
-                        ForEach(nodes) { node in
-                            NavigationLink(value: Route.section(slug: node.section.slug, name: node.section.name)) {
-                                Text(node.section.name)
-                                    .font(Typography.sans(.subheadline, weight: .medium))
-                                    .foregroundStyle(Palette.secondaryText)
-                                    .frame(minHeight: 44)
-                            }
-                            .buttonStyle(.plain)
+        let gutter: CGFloat = sizeClass == .regular ? 32 : 16
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                CategoryChip(title: "Top stories", selected: true)
+                    .accessibilityIdentifier("chip-top-stories")
+                if case .loaded(let nodes) = env.sections.state {
+                    ForEach(nodes) { node in
+                        NavigationLink(value: Route.section(slug: node.section.slug, name: node.section.name)) {
+                            CategoryChip(title: node.section.name, selected: false)
                         }
+                        .buttonStyle(.plain)
                     }
                 }
-                Rectangle().fill(Palette.separator).frame(height: 1).accessibilityHidden(true)
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Sections")
+            .scrollTargetLayout()
+        }
+        .scrollIndicators(.hidden)
+        .contentMargins(.horizontal, gutter, for: .scrollContent)
+        // Not the feed's bottom margin, which would otherwise apply to this nested row too.
+        .contentMargins(.vertical, 0, for: .scrollContent)
+        .mask {
+            HStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 28)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Sections")
+        .accessibilityIdentifier("home-section-chips")
+    }
+}
+
+/// One category chip: filled when selected, outlined otherwise; 44-point touch height.
+struct CategoryChip: View {
+    let title: String
+    let selected: Bool
+
+    var body: some View {
+        Text(title)
+            .font(Typography.sans(.subheadline, weight: selected ? .semibold : .medium))
+            .foregroundStyle(selected ? Palette.onAccent : Palette.primaryText)
+            .lineLimit(1)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(selected ? Palette.accent : Color.clear))
+            .overlay(Capsule().strokeBorder(selected ? Color.clear : Palette.silver.opacity(0.45), lineWidth: 1))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+}
+
+extension View {
+    /// Keeps tab bar labels and icons legible over scrolling content: on iOS 26 the content
+    /// behind the floating tab bar is fully obscured (hard scroll-edge effect) instead of blurred.
+    @ViewBuilder
+    func tabBarLegibleOverContent() -> some View {
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectStyle(.hard, for: .bottom)
+        } else {
+            self
         }
     }
 }
