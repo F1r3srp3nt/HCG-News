@@ -39,6 +39,10 @@ final class QualificationEvidenceTests: XCTestCase {
         let tab = app.tabBars.buttons[name]
         if tab.waitForExistence(timeout: 3) { tab.tap(); return }
         let row = app.collectionViews.staticTexts[name].firstMatch
+        // iPad: the sidebar may be collapsed; reveal it first.
+        if !row.waitForExistence(timeout: 2), app.navigationBars.buttons["Show Sidebar"].exists {
+            app.navigationBars.buttons["Show Sidebar"].tap()
+        }
         if row.waitForExistence(timeout: 3) { row.tap() }
     }
 

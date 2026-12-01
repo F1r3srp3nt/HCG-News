@@ -180,6 +180,7 @@ final class HCGNewsUITests: XCTestCase {
         app.buttons["settings-appearance"].firstMatch.tap()
         app.buttons["Dark"].firstMatch.tap()
         if app.buttons["Done"].exists { app.buttons["Done"].tap() }
+        go(to: "Home", in: app)  // on iPad, Settings replaced Home in the detail column
         XCTAssertTrue(app.descendants(matching: .any)["masthead-classic"].waitForExistence(timeout: 5), "masthead follows the edition")
     }
 
