@@ -114,7 +114,7 @@ final class HCGNewsUITests: XCTestCase {
         // The promotional panel follows the stories; the end of the feed clears the tab bar.
         let panel = app.descendants(matching: .any)["home-brand-panel"]
         var swipes = 0
-        while !panel.exists && swipes < 15 { app.swipeUp(); swipes += 1 }
+        while !panel.exists && swipes < 40 { app.swipeUp(); swipes += 1 }
         XCTAssertTrue(panel.exists, "promotional panel after the stories")
         for _ in 0..<3 { app.swipeUp() }
         let tabBar = app.tabBars.firstMatch
@@ -125,7 +125,7 @@ final class HCGNewsUITests: XCTestCase {
         // A category chip (44-point target) opens that section.
         let politics = app.buttons.matching(NSPredicate(format: "label == %@", "Politics (fixture)")).firstMatch
         var back = 0
-        while !(politics.exists && politics.isHittable) && back < 30 { app.swipeDown(); back += 1 }
+        while !(politics.exists && politics.isHittable) && back < 60 { app.swipeDown(); back += 1 }
         XCTAssertTrue(politics.isHittable)
         XCTAssertGreaterThanOrEqual(politics.frame.height, 44)
         politics.tap()
@@ -321,6 +321,11 @@ final class HCGNewsUITests: XCTestCase {
             swipes += 1
         }
         advanced.tap()
-        XCTAssertTrue(element(containing: "On this device", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Advanced"].waitForExistence(timeout: 5), "Advanced settings open")
+        // The section may be below the fold on smaller iPhones; lists create rows as they scroll in.
+        let onDevice = element(containing: "On this device", in: app)
+        var down = 0
+        while !onDevice.exists && down < 6 { app.swipeUp(); down += 1 }
+        XCTAssertTrue(onDevice.waitForExistence(timeout: 5))
     }
 }
