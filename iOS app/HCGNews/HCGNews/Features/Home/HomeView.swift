@@ -9,31 +9,31 @@ struct HomeView: View {
 
     var body: some View {
         let home = env.home
-        GeometryReader { geometry in
         ScrollViewReader { proxy in
             ScrollView {
-                // One lazy stack, the scroll view's only child, with every row (header, section
-                // heads, each card, footer) as a direct child. Nesting lazy stacks and grids inside
-                // a plain stack lost the scroll position on iPhone: reaching the end of Home
-                // returned the reader to the top.
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    // The one masthead is the wordmark in the navigation bar. Above the stories only
-                    // a quiet dateline, the sections and (when the publication flags one) breaking news.
-                    HomeDateline()
-                        .padding(.horizontal, gutter)
-                        .padding(.top, 4)
-                    SectionChips()
-                        .padding(.top, 8)
-                    if home.breaking.current != nil {
-                        BreakingNewsBanner(carousel: Bindable(home).breaking) { article in
-                            home.scrollAnchor = article.id
-                            router.open(.article(article.id))
+                if wide {
+                    // iPad and other wide layouts: the header, then a lazy stack of the feed with an
+                    // adaptive card grid (the structure qualified on iPad).
+                    VStack(alignment: .leading, spacing: 0) {
+                        header(home: home)
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            content(home: home)
                         }
                         .padding(.horizontal, gutter)
-                        .padding(.top, 4)
+                        .frame(maxWidth: 1104, alignment: .leading)
+                        .frame(maxWidth: .infinity)
+                        Color.clear.frame(height: 24).accessibilityHidden(true)
                     }
-                    content(home: home, columns: columnCount(width: geometry.size.width))
-                    Color.clear.frame(height: 24).accessibilityHidden(true)
+                } else {
+                    // iPhone: one lazy stack, the scroll view's only child, with every row (header,
+                    // section heads, each card, footer) as a direct child. Lazy stacks and grids nested
+                    // in a plain stack lost the scroll position on iPhone: reaching the end of Home
+                    // returned the reader to the top.
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        header(home: home)
+                        content(home: home)
+                        Color.clear.frame(height: 24).accessibilityHidden(true)
+                    }
                 }
             }
             // Room for the last story and the footer to scroll clear of the floating tab bar.
@@ -44,7 +44,6 @@ struct HomeView: View {
                 // Restore the reader's place when returning from an article or after a layout change.
                 if let anchor = home.scrollAnchor { proxy.scrollTo(anchor, anchor: .center) }
             }
-        }
         }
         .screenBackground()
         .navigationTitle("Home")
@@ -62,36 +61,54 @@ struct HomeView: View {
     private var gutter: CGFloat { sizeClass == .regular ? 32 : 16 }
     private var wide: Bool { sizeClass == .regular }
 
-    /// Rows below the header: inside the gutters, in a centred reading column on wide screens.
-    private func column<V: View>(_ row: V) -> some View {
-        row
+    /// The one masthead is the wordmark in the navigation bar. Above the stories only a quiet
+    /// dateline, the sections and (when the publication flags one) breaking news.
+    @ViewBuilder
+    private func header(home: HomeModel) -> some View {
+        HomeDateline()
             .padding(.horizontal, gutter)
-            .frame(maxWidth: wide ? 1104 : 792, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .padding(.top, 4)
+        SectionChips()
+            .padding(.top, 8)
+        if home.breaking.current != nil {
+            BreakingNewsBanner(carousel: Bindable(home).breaking) { article in
+                home.scrollAnchor = article.id
+                router.open(.article(article.id))
+            }
+            .padding(.horizontal, gutter)
+            .padding(.top, 4)
+        }
     }
 
-    /// Card columns: one on iPhone; on wider screens as many as fit at 300 pt or more, 20 pt apart.
-    private func columnCount(width: CGFloat) -> Int {
-        guard wide else { return 1 }
-        let usable = min(width, 1104) - 2 * gutter
-        return max(1, Int((usable + 20) / 320))
+    /// A feed row inside the gutters. On wide layouts the enclosing stack provides the gutters
+    /// and the centred column.
+    @ViewBuilder
+    private func column<V: View>(_ row: V) -> some View {
+        if wide {
+            row
+        } else {
+            row
+                .padding(.horizontal, gutter)
+                .frame(maxWidth: 792, alignment: .leading)
+                .frame(maxWidth: .infinity)
+        }
     }
 
     @ViewBuilder
-    private func content(home: HomeModel, columns: Int) -> some View {
+    private func content(home: HomeModel) -> some View {
         switch home.state {
         case .idle, .loading:
             column(LoadingStateView(label: "Loading HCG News"))
         case .failed(let error):
             column(PublicationErrorView(error: error, problems: env.contentConfigurationProblems) { await home.reload() })
         case .loaded(let content):
-            loaded(content, home: home, columns: columns)
+            loaded(content, home: home)
         }
     }
 
     /// The feed's rows, each a direct child of Home's lazy stack.
     @ViewBuilder
-    private func loaded(_ content: HomeContent, home: HomeModel, columns: Int) -> some View {
+    private func loaded(_ content: HomeContent, home: HomeModel) -> some View {
         if let error = home.refreshError {
             column(InlineErrorRow(error: error) { await home.reload() }.padding(.top, 12))
         }
@@ -112,14 +129,14 @@ struct HomeView: View {
             // Further editorially featured stories (only when the publication marked them).
             let moreFeatured = Array(content.featured.dropFirst())
             if !moreFeatured.isEmpty {
-                cards(moreFeatured, home: home, columns: columns)
+                cards(moreFeatured, home: home)
             }
         }
 
         let latest = content.hasEditorialFeatured ? content.latest : Array(content.latest.dropFirst())
         if !latest.isEmpty {
             column(FeedHeader(title: "Latest", trailing: home.lastUpdated.map { "Updated \(NewsDate.short($0))" }))
-            cards(latest, home: home, columns: columns) { item in
+            cards(latest, home: home) { item in
                 if item.id == latest.last?.id { Task { await home.loadMore() } }
             }
             if home.isLoadingMore {
@@ -146,26 +163,20 @@ struct HomeView: View {
             .simultaneousGesture(TapGesture().onEnded { home.scrollAnchor = item.id })
     }
 
-    /// Stream cards, as direct rows of Home's lazy stack: one card per row on iPhone; on wider
-    /// screens rows of `columns` cards (as the website's grid). No lazy grid nested in the stack.
+    /// Stream cards. iPhone: one card per row of Home's lazy stack. Wide layouts: an adaptive
+    /// grid (as on the website).
     @ViewBuilder
-    private func cards(_ items: [ArticleSummary], home: HomeModel, columns: Int,
+    private func cards(_ items: [ArticleSummary], home: HomeModel,
                        onAppear: @escaping (ArticleSummary) -> Void = { _ in }) -> some View {
-        if columns > 1 {
-            let rows = stride(from: 0, to: items.count, by: columns).map { Array(items[$0..<min($0 + columns, items.count)]) }
-            ForEach(rows, id: \.first!.id) { row in
-                column(HStack(alignment: .top, spacing: 20) {
-                    ForEach(row) { item in
-                        link(item, home: home) { StreamCard(summary: item, download: env.saved.download(for: item.id)) }
-                            .frame(maxWidth: .infinity)
-                            .onAppear { onAppear(item) }
-                    }
-                    ForEach(0..<(columns - row.count), id: \.self) { _ in
-                        Color.clear.frame(maxWidth: .infinity).accessibilityHidden(true)
-                    }
+        if wide {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 20, alignment: .top)],
+                      alignment: .leading, spacing: 20) {
+                ForEach(items) { item in
+                    link(item, home: home) { StreamCard(summary: item, download: env.saved.download(for: item.id)) }
+                        .onAppear { onAppear(item) }
                 }
-                .padding(.top, row.first?.id == items.first?.id ? 12 : 20))
             }
+            .padding(.top, 12)
         } else {
             ForEach(items) { item in
                 column(link(item, home: home) { StreamCard(summary: item, download: env.saved.download(for: item.id)) }
