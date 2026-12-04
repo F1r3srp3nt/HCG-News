@@ -83,6 +83,14 @@ final class HCGNewsUITests: XCTestCase {
         for name in ["Sections", "Search", "Saved", "Home"] { go(to: name, in: app) }
     }
 
+    /// A finger-like drag that stays mid-screen (from 78% to 30% of the height), unlike
+    /// XCUITest's fast swipeUp().
+    private func dragUp(_ app: XCUIApplication) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30))
+        start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
     private func mastheads(in app: XCUIApplication) -> XCUIElementQuery {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'masthead-'"))
     }
@@ -117,7 +125,7 @@ final class HCGNewsUITests: XCTestCase {
         var trace: [String] = []
         var swipes = 0
         while !panel.exists && swipes < 40 {
-            app.swipeUp()
+            dragUp(app)
             swipes += 1
             // Where the feed is after each swipe (the chip row scrolls with it) and which breaking
             // headline is showing, so any jump in position can be tied to its cause.
@@ -134,7 +142,7 @@ final class HCGNewsUITests: XCTestCase {
         log.lifetime = .keepAlways
         add(log)
         XCTAssertTrue(panel.exists, "promotional panel after the stories")
-        for _ in 0..<3 { app.swipeUp() }
+        for _ in 0..<3 { dragUp(app) }
         let tabBar = app.tabBars.firstMatch
         if tabBar.exists {
             XCTAssertLessThanOrEqual(panel.frame.maxY, tabBar.frame.minY + 1, "last content clears the tab bar")
@@ -156,26 +164,28 @@ final class HCGNewsUITests: XCTestCase {
     /// "home-end-of-feed-variants"). Identifies which element the snap-back depends on.
     func testHomeEndOfFeedDiagnostics() {
         guard !isPad else { return }
-        let variants: [(String, [String: String])] = [
-            ("as shipped", [:]),
-            ("no hard tab-bar edge effect", ["HCGNEWS_UI_TEST_HOME_OFF": "edge"]),
-            ("no extra bottom margin", ["HCGNEWS_UI_TEST_HOME_OFF": "margins"]),
-            ("no brand panel", ["HCGNEWS_UI_TEST_HOME_OFF": "panel"]),
-            ("no pull to refresh", ["HCGNEWS_UI_TEST_HOME_OFF": "refresh"]),
-            ("no breaking auto-advance", ["HCGNEWS_UI_TEST_REDUCE_MOTION": "1"]),
-            ("all of the above off", ["HCGNEWS_UI_TEST_HOME_OFF": "edge,margins,panel,refresh",
-                                      "HCGNEWS_UI_TEST_REDUCE_MOTION": "1"]),
+        enum Gesture { case swipe, drag, slowScrollViewSwipe }
+        let variants: [(String, [String: String], Gesture)] = [
+            ("swipeUp(), as shipped", [:], .swipe),
+            ("finger-like drag, as shipped", [:], .drag),
+            ("slow swipe on the scroll view, as shipped", [:], .slowScrollViewSwipe),
+            ("finger-like drag, all new Home elements off", ["HCGNEWS_UI_TEST_HOME_OFF": "edge,margins,panel,refresh",
+                                                             "HCGNEWS_UI_TEST_REDUCE_MOTION": "1"], .drag),
         ]
         var report: [String] = []
-        for (name, env) in variants {
+        for (name, env, gesture) in variants {
             let app = launch(extra: env)
             _ = element(containing: "Fixture headline", in: app).waitForExistence(timeout: 10)
             let chips = app.descendants(matching: .any)["chip-top-stories"]
             var previous = chips.frame.minY
             var positions: [Int] = []
             var jumps = 0
-            for _ in 0..<12 {
-                app.swipeUp()
+            for _ in 0..<(gesture == .swipe ? 12 : 22) {
+                switch gesture {
+                case .swipe: app.swipeUp()
+                case .drag: dragUp(app)
+                case .slowScrollViewSwipe: app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+                }
                 let y = chips.frame.minY
                 positions.append(Int(y))
                 if y - previous > 800 { jumps += 1 }
