@@ -35,9 +35,9 @@ struct HomeView: View {
                 }
             }
             // Room for the last story and the footer to scroll clear of the floating tab bar.
-            .contentMargins(.bottom, 24, for: .scrollContent)
-            .tabBarLegibleOverContent()
-            .refreshable { await home.reload() }
+            .contentMargins(.bottom, HomeDiagnostics.off("margins") ? 0 : 24, for: .scrollContent)
+            .tabBarLegibleOverContent(!HomeDiagnostics.off("edge"))
+            .refreshable(enabled: !HomeDiagnostics.off("refresh")) { await home.reload() }
             .onAppear {
                 // Restore the reader's place when returning from an article or after a layout change.
                 if let anchor = home.scrollAnchor { proxy.scrollTo(anchor, anchor: .center) }
@@ -115,7 +115,7 @@ struct HomeView: View {
                         .padding(.vertical, 20)
                 }
             }
-            if !content.isEmpty {
+            if !content.isEmpty, !HomeDiagnostics.off("panel") {
                 BrandPanel()
                     .padding(.top, 28)
                     .accessibilityIdentifier("home-brand-panel")
@@ -210,11 +210,32 @@ extension View {
     /// Keeps tab bar labels and icons legible over scrolling content: on iOS 26 the content
     /// behind the floating tab bar is fully obscured (hard scroll-edge effect) instead of blurred.
     @ViewBuilder
-    func tabBarLegibleOverContent() -> some View {
-        if #available(iOS 26.0, *) {
+    func tabBarLegibleOverContent(_ enabled: Bool = true) -> some View {
+        if enabled, #available(iOS 26.0, *) {
             scrollEdgeEffectStyle(.hard, for: .bottom)
         } else {
             self
         }
+    }
+}
+
+extension View {
+    /// Pull to refresh, unless switched off (development diagnostics only).
+    @ViewBuilder
+    func refreshable(enabled: Bool, action: @escaping @Sendable () async -> Void) -> some View {
+        if enabled { refreshable(action: action) } else { self }
+    }
+}
+
+/// Development-fixture switches that turn off one Home element at a time, so UI tests can find
+/// which one a layout behaviour depends on. Always empty in Release builds.
+enum HomeDiagnostics {
+    static func off(_ part: String) -> Bool {
+        #if DEBUG
+        let value = ProcessInfo.processInfo.environment["HCGNEWS_UI_TEST_HOME_OFF"] ?? ""
+        return value.split(separator: ",").contains(Substring(part))
+        #else
+        return false
+        #endif
     }
 }

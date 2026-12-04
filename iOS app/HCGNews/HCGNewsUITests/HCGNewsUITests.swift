@@ -151,6 +151,46 @@ final class HCGNewsUITests: XCTestCase {
                       || element(containing: "Politics (fixture)", in: app).waitForExistence(timeout: 5))
     }
 
+    /// Diagnostic, never fails: on iPhone, swipes past the end of Home with one element switched
+    /// off at a time and records whether the feed snaps back to the top (attachment
+    /// "home-end-of-feed-variants"). Identifies which element the snap-back depends on.
+    func testHomeEndOfFeedDiagnostics() {
+        guard !isPad else { return }
+        let variants: [(String, [String: String])] = [
+            ("as shipped", [:]),
+            ("no hard tab-bar edge effect", ["HCGNEWS_UI_TEST_HOME_OFF": "edge"]),
+            ("no extra bottom margin", ["HCGNEWS_UI_TEST_HOME_OFF": "margins"]),
+            ("no brand panel", ["HCGNEWS_UI_TEST_HOME_OFF": "panel"]),
+            ("no pull to refresh", ["HCGNEWS_UI_TEST_HOME_OFF": "refresh"]),
+            ("no breaking auto-advance", ["HCGNEWS_UI_TEST_REDUCE_MOTION": "1"]),
+            ("all of the above off", ["HCGNEWS_UI_TEST_HOME_OFF": "edge,margins,panel,refresh",
+                                      "HCGNEWS_UI_TEST_REDUCE_MOTION": "1"]),
+        ]
+        var report: [String] = []
+        for (name, env) in variants {
+            let app = launch(extra: env)
+            _ = element(containing: "Fixture headline", in: app).waitForExistence(timeout: 10)
+            let chips = app.descendants(matching: .any)["chip-top-stories"]
+            var previous = chips.frame.minY
+            var positions: [Int] = []
+            var jumps = 0
+            for _ in 0..<12 {
+                app.swipeUp()
+                let y = chips.frame.minY
+                positions.append(Int(y))
+                if y - previous > 800 { jumps += 1 }
+                previous = y
+            }
+            report.append("\(name): \(jumps == 0 ? "stays at the end" : "SNAPS BACK TO TOP ×\(jumps)") — chips minY \(positions)")
+            app.terminate()
+        }
+        let attachment = XCTAttachment(string: report.joined(separator: "\n"))
+        attachment.name = "home-end-of-feed-variants"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        print("HOME-END-OF-FEED\n" + report.joined(separator: "\n"))
+    }
+
     /// With Reduce Motion the breaking card never advances by itself (and so has no pause
     /// control); the reader steps through with a 44-point Next button.
     func testBreakingRespectsReduceMotion() {
