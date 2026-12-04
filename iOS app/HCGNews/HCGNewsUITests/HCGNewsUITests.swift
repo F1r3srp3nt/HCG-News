@@ -127,9 +127,12 @@ final class HCGNewsUITests: XCTestCase {
         while !panel.exists && swipes < 40 {
             dragUp(app)
             swipes += 1
-            // Where the feed is after each swipe (the chip row scrolls with it) and which breaking
-            // headline is showing, so any jump in position can be tied to its cause.
-            trace.append("swipe \(swipes): chips minY \(Int(top.frame.minY)) · breaking: \(breakingButton.exists ? breakingButton.label : "-")")
+            // Which story is at the top of the screen after each drag, whether the header is back on
+            // screen (a snap to the top), and which breaking headline is showing.
+            let firstCard = app.descendants(matching: .any).matching(identifier: "article-card").firstMatch
+            let headerBack = top.exists && top.isHittable
+            trace.append("drag \(swipes): top story \(firstCard.exists ? String(firstCard.label.prefix(48)) : "-")"
+                         + "\(headerBack ? " · HEADER ON SCREEN" : "") · breaking: \(breakingButton.exists ? breakingButton.label : "-")")
             if swipes % 10 == 0 {
                 let shot = XCTAttachment(screenshot: app.screenshot())
                 shot.name = "home-scroll-after-\(swipes)-swipes"
@@ -177,8 +180,10 @@ final class HCGNewsUITests: XCTestCase {
             let app = launch(extra: env)
             _ = element(containing: "Fixture headline", in: app).waitForExistence(timeout: 10)
             let chips = app.descendants(matching: .any)["chip-top-stories"]
-            var previous = chips.frame.minY
-            var positions: [Int] = []
+            // The chip row is a lazy row: it exists only near the top. Scrolled away and then back on
+            // screen without a downward drag means the feed snapped back to the top.
+            var leftTop = false
+            var marks: [String] = []
             var jumps = 0
             for _ in 0..<(gesture == .swipe ? 12 : 22) {
                 switch gesture {
@@ -186,12 +191,11 @@ final class HCGNewsUITests: XCTestCase {
                 case .drag: dragUp(app)
                 case .slowScrollViewSwipe: app.scrollViews.firstMatch.swipeUp(velocity: .slow)
                 }
-                let y = chips.frame.minY
-                positions.append(Int(y))
-                if y - previous > 800 { jumps += 1 }
-                previous = y
+                let headerOnScreen = chips.exists && chips.isHittable
+                if !headerOnScreen { leftTop = true } else if leftTop { jumps += 1; leftTop = false }
+                marks.append(headerOnScreen ? "T" : ".")
             }
-            report.append("\(name): \(jumps == 0 ? "stays at the end" : "SNAPS BACK TO TOP ×\(jumps)") — chips minY \(positions)")
+            report.append("\(name): \(jumps == 0 ? "stays at the end" : "SNAPS BACK TO TOP ×\(jumps)") — header on screen per drag: \(marks.joined())")
             app.terminate()
         }
         let attachment = XCTAttachment(string: report.joined(separator: "\n"))
