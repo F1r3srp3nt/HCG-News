@@ -200,7 +200,7 @@ final class QualificationEvidenceTests: XCTestCase {
                 add(hierarchy)
                 var toMeasure: [(line: String, element: XCUIElement)] = []
                 let handler: (XCUIAccessibilityAuditIssue) -> Bool = { issue in
-                    let line = "[\(tag) \(screen)] \(issue.compactDescription): \(issue.detailedDescription) — element: \(issue.element?.label ?? "(none)")"
+                    let line = "[\(tag) \(screen)] \(issue.compactDescription): \(issue.detailedDescription) — element: \(self.label(of: issue.element))"
                     if issue.element == nil, lightWithTabBar,
                        issue.compactDescription.localizedCaseInsensitiveContains("inaccessible text") {
                         advisory.append(line + " — not gating: no element; text showing through the translucent tab bar")
@@ -220,6 +220,11 @@ final class QualificationEvidenceTests: XCTestCase {
                 try app.performAccessibilityAudit(for: .contrast, handler)
                 // Contrast findings are decided on the element's rendered pixels, before the next pass resizes text.
                 for (line, element) in toMeasure {
+                    if !element.exists {
+                        // A lazy row released after the audit flagged it: listed, not measured.
+                        advisory.append(line + " — not gating: not measurable, the element was released before measuring")
+                        continue
+                    }
                     if let ratio = measuredContrast(of: element), ratio >= 4.5 {
                         advisory.append(line + String(format: " — not gating: measured %.1f:1 on the rendered pixels (WCAG AA 4.5:1)", ratio))
                     } else {
@@ -277,6 +282,13 @@ final class QualificationEvidenceTests: XCTestCase {
         return (max(text, background) + 0.05) / (min(text, background) + 0.05)
     }
 
+    /// An audited element's label. Lazy rows can be released before the handler reads them, and
+    /// reading a released element is a test failure, so check it still exists first.
+    private func label(of element: XCUIElement?) -> String {
+        guard let element else { return "(none)" }
+        return element.exists ? element.label : "(no longer on screen)"
+    }
+
     /// Frames of the system's translucent bars, widened by the scroll-edge effect beside them.
     private func barFrames(in app: XCUIApplication) -> [CGRect] {
         let bars = app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex
@@ -285,10 +297,10 @@ final class QualificationEvidenceTests: XCTestCase {
     }
 
     private func advisoryReason(for issue: XCUIAccessibilityAuditIssue, bars: [CGRect]) -> String? {
-        let label = issue.element?.label ?? ""
+        let label = self.label(of: issue.element)
         switch issue.auditType {
         case .contrast:
-            if let frame = issue.element?.frame, bars.contains(where: { $0.intersects(frame) }) {
+            if let element = issue.element, element.exists, bars.contains(where: { $0.intersects(element.frame) }) {
                 return "text under a translucent system bar"
             }
             return nil
