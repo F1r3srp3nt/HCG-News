@@ -11,9 +11,13 @@ struct HomeView: View {
         let home = env.home
         ScrollViewReader { proxy in
             ScrollView {
-                // The one masthead is the wordmark in the navigation bar. Above the stories only a
-                // quiet dateline, the sections and (when the publication flags one) breaking news.
-                VStack(alignment: .leading, spacing: 0) {
+                // One lazy stack, the scroll view's only child, with every row (header, section
+                // heads, each card, footer) as a direct child. Nesting lazy stacks and grids inside
+                // a plain stack lost the scroll position on iPhone: reaching the end of Home
+                // returned the reader to the top.
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    // The one masthead is the wordmark in the navigation bar. Above the stories only
+                    // a quiet dateline, the sections and (when the publication flags one) breaking news.
                     HomeDateline()
                         .padding(.horizontal, gutter)
                         .padding(.top, 4)
@@ -28,10 +32,7 @@ struct HomeView: View {
                         .padding(.top, 4)
                     }
                     content(home: home)
-                        .padding(.horizontal, gutter)
-                        .padding(.bottom, 24)
-                        .frame(maxWidth: 1040)
-                        .frame(maxWidth: .infinity)
+                    Color.clear.frame(height: 24).accessibilityHidden(true)
                 }
             }
             // Room for the last story and the footer to scroll clear of the floating tab bar.
@@ -57,71 +58,76 @@ struct HomeView: View {
     }
 
     private var gutter: CGFloat { sizeClass == .regular ? 32 : 16 }
+    private var wide: Bool { sizeClass == .regular }
+
+    /// Rows below the header: inside the gutters, in a centred reading column on wide screens.
+    private func column<V: View>(_ row: V) -> some View {
+        row
+            .padding(.horizontal, gutter)
+            .frame(maxWidth: wide ? 1104 : 792, alignment: .leading)
+            .frame(maxWidth: .infinity)
+    }
 
     @ViewBuilder
     private func content(home: HomeModel) -> some View {
         switch home.state {
         case .idle, .loading:
-            LoadingStateView(label: "Loading HCG News")
+            column(LoadingStateView(label: "Loading HCG News"))
         case .failed(let error):
-            PublicationErrorView(error: error, problems: env.contentConfigurationProblems) { await home.reload() }
+            column(PublicationErrorView(error: error, problems: env.contentConfigurationProblems) { await home.reload() })
         case .loaded(let content):
             loaded(content, home: home)
         }
     }
 
+    /// The feed's rows, each a direct child of Home's lazy stack.
     @ViewBuilder
     private func loaded(_ content: HomeContent, home: HomeModel) -> some View {
-        @Bindable var home = home
-        let wide = sizeClass == .regular
-        LazyVStack(alignment: .leading, spacing: 0) {
-            if let error = home.refreshError {
-                InlineErrorRow(error: error) { await home.reload() }.padding(.top, 12)
-            }
-            if content.isEmpty {
-                MessageStateView(title: "No articles yet",
-                                 message: env.platformAccount != nil
-                                    ? "The publication returned no published articles. If articles are live on news.hakmicapitalgroup.com, the publication hasn't opened public reading to apps yet; Settings › Advanced › Check Connection shows the details."
-                                    : "The publication has no published articles to show right now.",
-                                 systemImage: "newspaper", retry: { await home.reload() })
-            }
+        if let error = home.refreshError {
+            column(InlineErrorRow(error: error) { await home.reload() }.padding(.top, 12))
+        }
+        if content.isEmpty {
+            column(MessageStateView(title: "No articles yet",
+                                    message: env.platformAccount != nil
+                                        ? "The publication returned no published articles. If articles are live on news.hakmicapitalgroup.com, the publication hasn't opened public reading to apps yet; Settings › Advanced › Check Connection shows the details."
+                                        : "The publication has no published articles to show right now.",
+                                    systemImage: "newspaper", retry: { await home.reload() }))
+        }
 
-            if let lead = content.lead {
-                FeedHeader(title: content.hasEditorialFeatured ? "Featured" : "Top story")
-                link(lead, home: home) {
-                    LeadArticleCard(summary: lead, wide: wide, download: env.saved.download(for: lead.id))
-                        .padding(.vertical, 12)
-                }
-                // Further editorially featured stories (only when the publication marked them).
-                let moreFeatured = Array(content.featured.dropFirst())
-                if !moreFeatured.isEmpty {
-                    cardGrid(moreFeatured, home: home, wide: wide)
-                }
-            }
-
-            let latest = content.hasEditorialFeatured ? content.latest : Array(content.latest.dropFirst())
-            if !latest.isEmpty {
-                FeedHeader(title: "Latest", trailing: home.lastUpdated.map { "Updated \(NewsDate.short($0))" })
-                cardGrid(latest, home: home, wide: wide) { item in
-                    if item.id == latest.last?.id { Task { await home.loadMore() } }
-                }
-                if home.isLoadingMore {
-                    ProgressView().frame(maxWidth: .infinity).padding()
-                } else if content.nextCursor == nil, latest.count > 6 {
-                    Text("You're up to date.")
-                        .font(.footnote)
-                        .foregroundStyle(Palette.secondaryText)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 20)
-                }
-            }
-            if !content.isEmpty, !HomeDiagnostics.off("panel") {
-                BrandPanel()
-                    .padding(.top, 28)
-                    .accessibilityIdentifier("home-brand-panel")
+        if let lead = content.lead {
+            column(FeedHeader(title: content.hasEditorialFeatured ? "Featured" : "Top story"))
+            column(link(lead, home: home) {
+                LeadArticleCard(summary: lead, wide: wide, download: env.saved.download(for: lead.id))
+                    .padding(.vertical, 12)
+            })
+            // Further editorially featured stories (only when the publication marked them).
+            let moreFeatured = Array(content.featured.dropFirst())
+            if !moreFeatured.isEmpty {
+                cards(moreFeatured, home: home)
             }
         }
-        .frame(maxWidth: wide ? 1040 : 760, alignment: .leading)
+
+        let latest = content.hasEditorialFeatured ? content.latest : Array(content.latest.dropFirst())
+        if !latest.isEmpty {
+            column(FeedHeader(title: "Latest", trailing: home.lastUpdated.map { "Updated \(NewsDate.short($0))" }))
+            cards(latest, home: home) { item in
+                if item.id == latest.last?.id { Task { await home.loadMore() } }
+            }
+            if home.isLoadingMore {
+                column(ProgressView().frame(maxWidth: .infinity).padding())
+            } else if content.nextCursor == nil, latest.count > 6 {
+                column(Text("You're up to date.")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondaryText)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 20))
+            }
+        }
+        if !content.isEmpty, !HomeDiagnostics.off("panel") {
+            column(BrandPanel()
+                .padding(.top, 28)
+                .accessibilityIdentifier("home-brand-panel"))
+        }
     }
 
     private func link<Label: View>(_ item: ArticleSummary, home: HomeModel, @ViewBuilder label: () -> Label) -> some View {
@@ -131,17 +137,27 @@ struct HomeView: View {
             .simultaneousGesture(TapGesture().onEnded { home.scrollAnchor = item.id })
     }
 
-    /// Stream cards: one column on iPhone, an adaptive grid on wider screens (as on the website).
-    private func cardGrid(_ items: [ArticleSummary], home: HomeModel, wide: Bool,
-                          onAppear: @escaping (ArticleSummary) -> Void = { _ in }) -> some View {
-        LazyVGrid(columns: wide ? [GridItem(.adaptive(minimum: 300), spacing: 20, alignment: .top)] : [GridItem(.flexible())],
-                  alignment: .leading, spacing: 20) {
+    /// Stream cards. iPhone: one card per row of Home's lazy stack. Wider screens: an adaptive
+    /// grid (as on the website) in a single row.
+    @ViewBuilder
+    private func cards(_ items: [ArticleSummary], home: HomeModel,
+                       onAppear: @escaping (ArticleSummary) -> Void = { _ in }) -> some View {
+        if wide {
+            column(LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 20, alignment: .top)],
+                             alignment: .leading, spacing: 20) {
+                ForEach(items) { item in
+                    link(item, home: home) { StreamCard(summary: item, download: env.saved.download(for: item.id)) }
+                        .onAppear { onAppear(item) }
+                }
+            }
+            .padding(.top, 12))
+        } else {
             ForEach(items) { item in
-                link(item, home: home) { StreamCard(summary: item, download: env.saved.download(for: item.id)) }
+                column(link(item, home: home) { StreamCard(summary: item, download: env.saved.download(for: item.id)) }
+                    .padding(.top, item.id == items.first?.id ? 12 : 20))
                     .onAppear { onAppear(item) }
             }
         }
-        .padding(.top, 12)
     }
 }
 
