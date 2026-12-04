@@ -113,8 +113,26 @@ final class HCGNewsUITests: XCTestCase {
 
         // The promotional panel follows the stories; the end of the feed clears the tab bar.
         let panel = app.descendants(matching: .any)["home-brand-panel"]
+        let breakingButton = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Breaking:'")).firstMatch
+        var trace: [String] = []
         var swipes = 0
-        while !panel.exists && swipes < 40 { app.swipeUp(); swipes += 1 }
+        while !panel.exists && swipes < 40 {
+            app.swipeUp()
+            swipes += 1
+            // Where the feed is after each swipe (the chip row scrolls with it) and which breaking
+            // headline is showing, so any jump in position can be tied to its cause.
+            trace.append("swipe \(swipes): chips minY \(Int(top.frame.minY)) · breaking: \(breakingButton.exists ? breakingButton.label : "-")")
+            if swipes % 10 == 0 {
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "home-scroll-after-\(swipes)-swipes"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+        }
+        let log = XCTAttachment(string: trace.joined(separator: "\n"))
+        log.name = "home-scroll-trace"
+        log.lifetime = .keepAlways
+        add(log)
         XCTAssertTrue(panel.exists, "promotional panel after the stories")
         for _ in 0..<3 { app.swipeUp() }
         let tabBar = app.tabBars.firstMatch

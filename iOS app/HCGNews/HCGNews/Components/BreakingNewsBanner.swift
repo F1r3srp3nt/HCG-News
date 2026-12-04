@@ -21,11 +21,13 @@ struct BreakingNewsBanner: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var paused = false
+    /// False while the card is scrolled out of view: nothing moves where nobody can see it.
+    @State private var onScreen = true
 
     /// Reduce Motion, or its development-fixture override (UI tests can't switch the system setting).
     private var reduceMotion: Bool { systemReduceMotion || MotionOverride.reduceMotion }
 
-    private var autoAdvances: Bool { carousel.hasMultiple && !paused && !reduceMotion && !voiceOver }
+    private var autoAdvances: Bool { carousel.hasMultiple && !paused && !reduceMotion && !voiceOver && onScreen }
 
     var body: some View {
         if let current = carousel.current {
@@ -77,6 +79,7 @@ struct BreakingNewsBanner: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Breaking news")
             .accessibilityIdentifier("breaking-banner")
+            .trackingScrollVisibility($onScreen)
             .task(id: TickerKey(id: current.id, running: autoAdvances)) {
                 guard autoAdvances else { return }
                 try? await Task.sleep(for: Self.interval)
@@ -122,5 +125,18 @@ enum MotionOverride {
         #else
         return false
         #endif
+    }
+}
+
+private extension View {
+    /// Keeps `visible` in step with whether this view is on screen inside its scroll view (iOS 18+;
+    /// on iOS 17 it stays true).
+    @ViewBuilder
+    func trackingScrollVisibility(_ visible: Binding<Bool>) -> some View {
+        if #available(iOS 18.0, *) {
+            onScrollVisibilityChange(threshold: 0.2) { visible.wrappedValue = $0 }
+        } else {
+            self
+        }
     }
 }

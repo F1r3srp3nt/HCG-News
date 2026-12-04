@@ -22,7 +22,11 @@ final class QualificationEvidenceTests: XCTestCase {
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
     /// "ipad", "iphone-small" (4.7- to 5.4-inch class) or "iphone", for evidence file names.
-    private var device: String { isPad ? "ipad" : (UIScreen.main.bounds.width < 380 ? "iphone-small" : "iphone") }
+    /// From the device's real screen (the test runner itself may run in a compatibility size).
+    private var device: String {
+        if isPad { return "ipad" }
+        return XCUIScreen.main.screenshot().image.size.width < 400 ? "iphone-small" : "iphone"
+    }
 
     private func element(containing text: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
