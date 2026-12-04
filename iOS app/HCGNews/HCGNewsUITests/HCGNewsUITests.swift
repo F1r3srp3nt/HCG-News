@@ -148,7 +148,11 @@ final class HCGNewsUITests: XCTestCase {
         for _ in 0..<3 { dragUp(app) }
         let tabBar = app.tabBars.firstMatch
         if tabBar.exists {
-            XCTAssertLessThanOrEqual(panel.frame.maxY, tabBar.frame.minY + 1, "last content clears the tab bar")
+            // The panel's identifier marks each of its texts; the lowest one must clear the bar.
+            let panelBottom = app.descendants(matching: .any).matching(identifier: "home-brand-panel")
+                .allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0
+            XCTAssertGreaterThan(panelBottom, 0)
+            XCTAssertLessThanOrEqual(panelBottom, tabBar.frame.minY + 1, "last content clears the tab bar")
         }
 
         // A category chip (44-point target) opens that section.
