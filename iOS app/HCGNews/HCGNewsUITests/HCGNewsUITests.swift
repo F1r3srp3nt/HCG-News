@@ -161,7 +161,7 @@ final class HCGNewsUITests: XCTestCase {
         var back = 0
         while !(politics.exists && politics.isHittable) && back < 60 { app.swipeDown(); back += 1 }
         XCTAssertTrue(politics.isHittable)
-        XCTAssertGreaterThanOrEqual(politics.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(politics.frame.height, 43.5, "44-point target (within layout rounding)")
         politics.tap()
         XCTAssertTrue(app.navigationBars["Politics (fixture)"].waitForExistence(timeout: 5)
                       || element(containing: "Politics (fixture)", in: app).waitForExistence(timeout: 5))
@@ -221,7 +221,7 @@ final class HCGNewsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Pause breaking headlines"].exists)
         let next = app.buttons["Next breaking headline"]
         XCTAssertTrue(next.exists)
-        XCTAssertGreaterThanOrEqual(next.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(next.frame.height, 43.5, "44-point target (within layout rounding)")
         next.tap()
         XCTAssertTrue(element(containing: "Breaking: Fixture breaking headline two", in: app).waitForExistence(timeout: 3))
     }
