@@ -71,7 +71,7 @@ jobs:
           xcodebuild test-without-building -project "$PROJECT" -scheme HCGNews \
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath DerivedData \
             -resultBundlePath "results-${{ matrix.device }}.xcresult" -parallel-testing-enabled NO \
-            2>&1 | tee test.log | grep -E "Test Case .* (passed|failed)|error:|\*\* TEST|HOME-END-OF-FEED|stays at the end|SNAPS BACK" | tail -300
+            2>&1 | tee test.log | grep -E "Test Case .* (passed|failed)|error:|\*\* TEST|HOME-STRUCTURE|HOME-END-OF-FEED" | tail -300
       - name: Summarise results and export screenshots
         if: always()
         run: python3 .github/scripts/xcresult-report.py "results-${{ matrix.device }}.xcresult" "evidence-${{ matrix.device }}"

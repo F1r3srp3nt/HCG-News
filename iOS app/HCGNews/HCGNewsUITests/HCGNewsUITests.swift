@@ -83,15 +83,6 @@ final class HCGNewsUITests: XCTestCase {
         for name in ["Sections", "Search", "Saved", "Home"] { go(to: name, in: app) }
     }
 
-    /// A finger-like drag that stays mid-screen (from 78% to 30% of the height), unlike
-    /// XCUITest's fast swipeUp(). iPhone diagnostics only: on iPad, pressing and dragging a link
-    /// can start a system drag-and-drop session that leaves the app busy.
-    private func dragUp(_ app: XCUIApplication) {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30))
-        start.press(forDuration: 0.05, thenDragTo: end)
-    }
-
     private func mastheads(in app: XCUIApplication) -> XCUIElementQuery {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'masthead-'"))
     }
@@ -167,47 +158,49 @@ final class HCGNewsUITests: XCTestCase {
                       || element(containing: "Politics (fixture)", in: app).waitForExistence(timeout: 5))
     }
 
-    /// Diagnostic, never fails: on iPhone, swipes past the end of Home with one element switched
-    /// off at a time and records whether the feed snaps back to the top (attachment
-    /// "home-end-of-feed-variants"). Identifies which element the snap-back depends on.
+    /// Diagnostic, never fails: on iPhone, compares Home containers ("" shipped single stack,
+    /// "nested" as on main, "nested-nogrid") in Classic Light and Future Dark. For each it swipes
+    /// to the end (counting snap-backs to the top), then back up, timing each swipe (over 20 s
+    /// means the app stopped becoming idle). Report: attachment and log lines "HOME-STRUCTURE".
     func testHomeEndOfFeedDiagnostics() {
         guard !isPad else { return }
-        enum Gesture { case swipe, drag, slowScrollViewSwipe }
-        let variants: [(String, [String: String], Gesture)] = [
-            ("swipeUp(), as shipped", [:], .swipe),
-            ("finger-like drag, as shipped", [:], .drag),
-            ("slow swipe on the scroll view, as shipped", [:], .slowScrollViewSwipe),
-            ("finger-like drag, all new Home elements off", ["HCGNEWS_UI_TEST_HOME_OFF": "edge,margins,panel,refresh",
-                                                             "HCGNEWS_UI_TEST_REDUCE_MOTION": "1"], .drag),
-        ]
         var report: [String] = []
-        for (name, env, gesture) in variants {
-            let app = launch(extra: env)
-            _ = element(containing: "Fixture headline", in: app).waitForExistence(timeout: 10)
-            let chips = app.descendants(matching: .any)["chip-top-stories"]
-            // The chip row is a lazy row: it exists only near the top. Scrolled away and then back on
-            // screen without a downward drag means the feed snapped back to the top.
-            var leftTop = false
-            var marks: [String] = []
-            var jumps = 0
-            for _ in 0..<(gesture == .swipe ? 12 : 22) {
-                switch gesture {
-                case .swipe: app.swipeUp()
-                case .drag: dragUp(app)
-                case .slowScrollViewSwipe: app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+        for structure in ["", "nested", "nested-nogrid"] {
+            for (edition, appearance) in [("classic", "light"), ("future", "dark")] {
+                let app = launch(extra: ["HCGNEWS_UI_TEST_HOME_STRUCTURE": structure],
+                                 arguments: ["-edition", edition, "-appearance", appearance])
+                _ = element(containing: "Fixture headline", in: app).waitForExistence(timeout: 10)
+                let chips = app.descendants(matching: .any)["chip-top-stories"]
+                var leftTop = false
+                var snaps = 0
+                for _ in 0..<12 {
+                    app.swipeUp()
+                    let headerOnScreen = chips.exists && chips.isHittable
+                    if !headerOnScreen { leftTop = true } else if leftTop { snaps += 1; leftTop = false }
                 }
-                let headerOnScreen = chips.exists && chips.isHittable
-                if !headerOnScreen { leftTop = true } else if leftTop { jumps += 1; leftTop = false }
-                marks.append(headerOnScreen ? "T" : ".")
+                var slowest = 0.0
+                var stalled = false
+                for _ in 0..<8 {
+                    let started = Date()
+                    app.swipeDown()
+                    let seconds = Date().timeIntervalSince(started)
+                    slowest = max(slowest, seconds)
+                    if seconds > 20 { stalled = true; break }
+                }
+                let name = structure.isEmpty ? "single stack (shipped)" : structure
+                let line = "HOME-STRUCTURE \(name), \(edition)-\(appearance): "
+                    + (snaps == 0 ? "stays at the end" : "SNAPS BACK ×\(snaps)")
+                    + "; scrolling back up " + (stalled ? "STALLED" : "smooth")
+                    + String(format: " (slowest swipe %.1f s)", slowest)
+                report.append(line)
+                print(line)
+                app.terminate()
             }
-            report.append("\(name): \(jumps == 0 ? "stays at the end" : "SNAPS BACK TO TOP ×\(jumps)") — header on screen per drag: \(marks.joined())")
-            app.terminate()
         }
         let attachment = XCTAttachment(string: report.joined(separator: "\n"))
-        attachment.name = "home-end-of-feed-variants"
+        attachment.name = "home-structure-diagnostics"
         attachment.lifetime = .keepAlways
         add(attachment)
-        print("HOME-END-OF-FEED\n" + report.joined(separator: "\n"))
     }
 
     /// With Reduce Motion the breaking card never advances by itself (and so has no pause

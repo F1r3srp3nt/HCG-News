@@ -9,7 +9,7 @@ struct HomeView: View {
     var body: some View {
         let home = env.home
         Group {
-            if sizeClass == .regular { WideHomeFeed() } else { CompactHomeFeed() }
+            if sizeClass == .regular || HomeDiagnostics.structure.hasPrefix("nested") { WideHomeFeed() } else { CompactHomeFeed() }
         }
         .screenBackground()
         .navigationTitle("Home")
@@ -147,8 +147,17 @@ struct WideHomeFeed: View {
     }
 
     /// Stream cards: one column on iPhone, an adaptive grid on wider screens (as on the website).
+    @ViewBuilder
     private func cardGrid(_ items: [ArticleSummary], home: HomeModel, wide: Bool,
                           onAppear: @escaping (ArticleSummary) -> Void = { _ in }) -> some View {
+        if !wide && HomeDiagnostics.structure == "nested-nogrid" {
+            // Diagnostics only: the cards as direct rows of the feed's lazy stack.
+            ForEach(items) { item in
+                link(item, home: home) { StreamCard(summary: item, download: env.saved.download(for: item.id)) }
+                    .padding(.top, item.id == items.first?.id ? 12 : 20)
+                    .onAppear { onAppear(item) }
+            }
+        } else {
         LazyVGrid(columns: wide ? [GridItem(.adaptive(minimum: 300), spacing: 20, alignment: .top)] : [GridItem(.flexible())],
                   alignment: .leading, spacing: 20) {
             ForEach(items) { item in
@@ -157,6 +166,7 @@ struct WideHomeFeed: View {
             }
         }
         .padding(.top, 12)
+        }
     }
 }
 
@@ -422,6 +432,15 @@ extension View {
 /// Development-fixture switches that turn off one Home element at a time, so UI tests can find
 /// which one a layout behaviour depends on. Always empty in Release builds.
 enum HomeDiagnostics {
+    /// Which Home container to use on iPhone: "" (shipped), "nested" or "nested-nogrid".
+    static var structure: String {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["HCGNEWS_UI_TEST_HOME_STRUCTURE"] ?? ""
+        #else
+        return ""
+        #endif
+    }
+
     static func off(_ part: String) -> Bool {
         #if DEBUG
         let value = ProcessInfo.processInfo.environment["HCGNEWS_UI_TEST_HOME_OFF"] ?? ""
