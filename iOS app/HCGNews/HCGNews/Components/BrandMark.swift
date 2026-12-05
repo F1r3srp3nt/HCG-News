@@ -50,7 +50,11 @@ struct NewsWordmark: View {
                         .fill(Palette.separator)
                         .frame(width: 1, height: h * 0.9)
                     Text("News")
-                        .font(Self.wordmarkFont(size: h * 0.82))
+                        // In fixed spaces (the navigation bar) the word still follows the reader's text
+                        // size, up to Extra Large so it can't outgrow the bar; elsewhere it follows the
+                        // logo, which itself scales with text size.
+                        .font(Self.wordmarkFont(size: h * 0.82, relativeTo: scalesWithText ? nil : .body))
+                        .dynamicTypeSize(...(scalesWithText ? DynamicTypeSize.accessibility5 : .xLarge))
                         .foregroundStyle(Palette.primaryText)
                         .fixedSize()
                 }
@@ -62,8 +66,11 @@ struct NewsWordmark: View {
     }
 
     /// Italic Newsreader at the logo's scale (the system italic serif if it can't load).
-    static func wordmarkFont(size: CGFloat) -> Font {
+    static func wordmarkFont(size: CGFloat, relativeTo style: Font.TextStyle? = nil) -> Font {
         let name = BrandFonts.newsreader(.regular, italic: true)
+        if let style {
+            return BrandFonts.available(name) ? .custom(name, size: size, relativeTo: style) : .system(style, design: .serif).italic()
+        }
         return BrandFonts.available(name) ? .custom(name, fixedSize: size) : .system(size: size, design: .serif).italic()
     }
 }

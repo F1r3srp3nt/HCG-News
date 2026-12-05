@@ -158,51 +158,6 @@ final class HCGNewsUITests: XCTestCase {
                       || element(containing: "Politics (fixture)", in: app).waitForExistence(timeout: 5))
     }
 
-    /// Diagnostic, never fails: on iPhone, compares Home containers ("" shipped single stack,
-    /// "nested" as on main, "nested-nogrid") in Classic Light and Future Dark. For each it swipes
-    /// to the end (counting snap-backs to the top), then back up, timing each swipe (over 20 s
-    /// means the app stopped becoming idle). Report: attachment and log lines "HOME-STRUCTURE".
-    func testHomeEndOfFeedDiagnostics() {
-        guard !isPad else { return }
-        var report: [String] = []
-        for structure in ["", "nested", "nested-nogrid"] {
-            for (edition, appearance) in [("classic", "light"), ("future", "dark")] {
-                let app = launch(extra: ["HCGNEWS_UI_TEST_HOME_STRUCTURE": structure],
-                                 arguments: ["-edition", edition, "-appearance", appearance])
-                _ = element(containing: "Fixture headline", in: app).waitForExistence(timeout: 10)
-                let chips = app.descendants(matching: .any)["chip-top-stories"]
-                var leftTop = false
-                var snaps = 0
-                for _ in 0..<12 {
-                    app.swipeUp()
-                    let headerOnScreen = chips.exists && chips.isHittable
-                    if !headerOnScreen { leftTop = true } else if leftTop { snaps += 1; leftTop = false }
-                }
-                var slowest = 0.0
-                var stalled = false
-                for _ in 0..<8 {
-                    let started = Date()
-                    app.swipeDown()
-                    let seconds = Date().timeIntervalSince(started)
-                    slowest = max(slowest, seconds)
-                    if seconds > 20 { stalled = true; break }
-                }
-                let name = structure.isEmpty ? "single stack (shipped)" : structure
-                let line = "HOME-STRUCTURE \(name), \(edition)-\(appearance): "
-                    + (snaps == 0 ? "stays at the end" : "SNAPS BACK ×\(snaps)")
-                    + "; scrolling back up " + (stalled ? "STALLED" : "smooth")
-                    + String(format: " (slowest swipe %.1f s)", slowest)
-                report.append(line)
-                print(line)
-                app.terminate()
-            }
-        }
-        let attachment = XCTAttachment(string: report.joined(separator: "\n"))
-        attachment.name = "home-structure-diagnostics"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
     /// With Reduce Motion the breaking card never advances by itself (and so has no pause
     /// control); the reader steps through with a 44-point Next button.
     func testBreakingRespectsReduceMotion() {
