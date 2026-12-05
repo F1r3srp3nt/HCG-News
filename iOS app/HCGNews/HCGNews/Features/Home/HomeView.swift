@@ -7,7 +7,7 @@ struct HomeView: View {
 
     var body: some View {
         let home = env.home
-        HomeFeed()
+        HomeFeedView()
         .screenBackground()
         .navigationTitle("Home")
         .navigationBarTitleDisplayMode(.inline)
@@ -26,7 +26,7 @@ struct HomeView: View {
 /// that stack; on wider screens the cards sit in an adaptive grid. (A single-column lazy grid on
 /// iPhone sent the reader back to the top on reaching the end of Home; one lazy stack for
 /// everything stalled the main thread while scrolling, on iPad always and on iPhone at times.)
-struct HomeFeed: View {
+struct HomeFeedView: View {
     @Environment(NewsAppEnvironment.self) private var env
     @Environment(Router.self) private var router
     @Environment(\.horizontalSizeClass) private var sizeClass
