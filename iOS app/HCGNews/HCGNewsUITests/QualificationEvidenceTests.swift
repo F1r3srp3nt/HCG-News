@@ -77,10 +77,8 @@ final class QualificationEvidenceTests: XCTestCase {
             capture(app, "02-home-cards-\(tag)")
             let panel = app.descendants(matching: .any)["home-brand-panel"]
             var swipes = 0
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30))
-            while !panel.exists && swipes < 40 { start.press(forDuration: 0.05, thenDragTo: end); swipes += 1 }
-            for _ in 0..<3 { start.press(forDuration: 0.05, thenDragTo: end) }
+            while !panel.exists && swipes < 40 { app.swipeUp(); swipes += 1 }
+            for _ in 0..<3 { app.swipeUp() }
             capture(app, "02b-home-end-\(tag)")
             for _ in 0..<(swipes + 6) { app.swipeDown() }
 

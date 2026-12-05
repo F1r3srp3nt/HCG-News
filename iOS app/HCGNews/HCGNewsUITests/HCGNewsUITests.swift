@@ -84,7 +84,8 @@ final class HCGNewsUITests: XCTestCase {
     }
 
     /// A finger-like drag that stays mid-screen (from 78% to 30% of the height), unlike
-    /// XCUITest's fast swipeUp().
+    /// XCUITest's fast swipeUp(). iPhone diagnostics only: on iPad, pressing and dragging a link
+    /// can start a system drag-and-drop session that leaves the app busy.
     private func dragUp(_ app: XCUIApplication) {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30))
@@ -125,7 +126,7 @@ final class HCGNewsUITests: XCTestCase {
         var trace: [String] = []
         var swipes = 0
         while !panel.exists && swipes < 40 {
-            dragUp(app)
+            app.swipeUp()
             swipes += 1
             // Which story is at the top of the screen after each drag, whether the header is back on
             // screen (a snap to the top), and which breaking headline is showing.
@@ -145,7 +146,7 @@ final class HCGNewsUITests: XCTestCase {
         log.lifetime = .keepAlways
         add(log)
         XCTAssertTrue(panel.exists, "promotional panel after the stories")
-        for _ in 0..<3 { dragUp(app) }
+        for _ in 0..<3 { app.swipeUp() }
         let tabBar = app.tabBars.firstMatch
         if tabBar.exists {
             // The panel's identifier marks each of its texts; the lowest one must clear the bar.
