@@ -34,6 +34,8 @@ struct SearchView: View {
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
         }
+        .contentMargins(.bottom, 16, for: .scrollContent)
+        .tabBarLegibleOverContent()
         .screenBackground()
         .navigationTitle("Search")
         .searchable(text: $query, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search HCG News")

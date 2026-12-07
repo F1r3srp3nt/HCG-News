@@ -78,8 +78,100 @@ final class HCGNewsUITests: XCTestCase {
     func testFixtureBannerMastheadAndNavigation() {
         let app = launch()
         XCTAssertTrue(app.staticTexts["DEVELOPMENT FIXTURES — not live reporting"].waitForExistence(timeout: 10))
-        XCTAssertTrue(element(containing: "HCG News,", in: app).exists, "masthead")
+        XCTAssertEqual(mastheads(in: app).count, 1, "exactly one masthead on Home")
+        XCTAssertEqual(mastheads(in: app).firstMatch.label, "HCG News")
         for name in ["Sections", "Search", "Saved", "Home"] { go(to: name, in: app) }
+    }
+
+    private func mastheads(in app: XCUIApplication) -> XCUIElementQuery {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'masthead-'"))
+    }
+
+    /// Home puts journalism first: one masthead, a compact chip row with "Top stories" selected,
+    /// a compact breaking card, the promotional panel after the stories, and content that
+    /// scrolls clear of the floating tab bar.
+    func testHomeLayoutPutsStoriesFirst() {
+        let app = launch()
+        XCTAssertTrue(element(containing: "Fixture headline", in: app).waitForExistence(timeout: 10))
+        XCTAssertEqual(mastheads(in: app).count, 1)
+        XCTAssertFalse(element(containing: "Future Edition", in: app).exists, "no edition label on Home")
+
+        let top = app.descendants(matching: .any)["chip-top-stories"]
+        XCTAssertTrue(top.waitForExistence(timeout: 5))
+        XCTAssertTrue(top.isSelected, "Top stories is the selected category")
+
+        let banner = app.descendants(matching: .any)["breaking-banner"]
+        XCTAssertTrue(banner.exists)
+        let card = app.descendants(matching: .any).matching(identifier: "article-card").firstMatch
+        XCTAssertTrue(card.exists)
+        XCTAssertLessThan(banner.frame.maxY, card.frame.minY, "breaking sits above the stories")
+        if !isPad {
+            XCTAssertLessThan(banner.frame.height, 130, "breaking card stays compact")
+            // The first story starts in the top half of the screen.
+            XCTAssertLessThan(card.frame.minY, app.windows.firstMatch.frame.height * 0.5)
+        }
+
+        // The promotional panel follows the stories; the end of the feed clears the tab bar.
+        let panel = app.descendants(matching: .any)["home-brand-panel"]
+        let breakingButton = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Breaking:'")).firstMatch
+        var trace: [String] = []
+        var swipes = 0
+        while !panel.exists && swipes < 40 {
+            app.swipeUp()
+            swipes += 1
+            // Which story is at the top of the screen after each drag, whether the header is back on
+            // screen (a snap to the top), and which breaking headline is showing.
+            let firstCard = app.descendants(matching: .any).matching(identifier: "article-card").firstMatch
+            let headerBack = top.exists && top.isHittable
+            trace.append("drag \(swipes): top story \(firstCard.exists ? String(firstCard.label.prefix(48)) : "-")"
+                         + "\(headerBack ? " · HEADER ON SCREEN" : "") · breaking: \(breakingButton.exists ? breakingButton.label : "-")")
+            if swipes % 10 == 0 {
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "home-scroll-after-\(swipes)-swipes"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+        }
+        let log = XCTAttachment(string: trace.joined(separator: "\n"))
+        log.name = "home-scroll-trace"
+        log.lifetime = .keepAlways
+        add(log)
+        XCTAssertTrue(panel.exists, "promotional panel after the stories")
+        for _ in 0..<3 { app.swipeUp() }
+        let tabBar = app.tabBars.firstMatch
+        if tabBar.exists {
+            // The panel's identifier marks each of its texts; the lowest one must clear the bar.
+            let panelBottom = app.descendants(matching: .any).matching(identifier: "home-brand-panel")
+                .allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0
+            XCTAssertGreaterThan(panelBottom, 0)
+            XCTAssertLessThanOrEqual(panelBottom, tabBar.frame.minY + 1, "last content clears the tab bar")
+        }
+
+        // A category chip (44-point target) opens that section.
+        let politics = app.buttons.matching(NSPredicate(format: "label == %@", "Politics (fixture)")).firstMatch
+        var back = 0
+        while !(politics.exists && politics.isHittable) && back < 60 { app.swipeDown(); back += 1 }
+        XCTAssertTrue(politics.isHittable)
+        XCTAssertGreaterThanOrEqual(politics.frame.height, 43.5, "44-point target (within layout rounding)")
+        politics.tap()
+        XCTAssertTrue(app.navigationBars["Politics (fixture)"].waitForExistence(timeout: 5)
+                      || element(containing: "Politics (fixture)", in: app).waitForExistence(timeout: 5))
+    }
+
+    /// With Reduce Motion the breaking card never advances by itself (and so has no pause
+    /// control); the reader steps through with a 44-point Next button.
+    func testBreakingRespectsReduceMotion() {
+        let app = launch(extra: ["HCGNEWS_UI_TEST_REDUCE_MOTION": "1"])
+        let first = element(containing: "Breaking: Fixture headline 2", in: app)
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        sleep(9)  // longer than the 7-second auto-advance interval
+        XCTAssertTrue(first.exists, "no automatic advance under Reduce Motion")
+        XCTAssertFalse(app.buttons["Pause breaking headlines"].exists)
+        let next = app.buttons["Next breaking headline"]
+        XCTAssertTrue(next.exists)
+        XCTAssertGreaterThanOrEqual(next.frame.height, 43.5, "44-point target (within layout rounding)")
+        next.tap()
+        XCTAssertTrue(element(containing: "Breaking: Fixture breaking headline two", in: app).waitForExistence(timeout: 3))
     }
 
     func testEditorialLabelsIncludingSponsoredAndAnnouncement() {
@@ -106,15 +198,15 @@ final class HCGNewsUITests: XCTestCase {
 
     func testEditionAndAppearanceAreIndependentChoices() {
         let app = launch()
-        XCTAssertTrue(element(containing: "Future Edition", in: app).waitForExistence(timeout: 10), "Future is the default edition")
+        XCTAssertTrue(app.descendants(matching: .any)["masthead-future"].waitForExistence(timeout: 10), "Future is the default edition")
         openSettings(app)
         app.buttons["settings-edition"].firstMatch.tap()
         app.buttons["Classic"].firstMatch.tap()
         app.buttons["settings-appearance"].firstMatch.tap()
         app.buttons["Dark"].firstMatch.tap()
-        XCTAssertTrue(element(containing: "Classic Edition", in: app).waitForExistence(timeout: 5))
         if app.buttons["Done"].exists { app.buttons["Done"].tap() }
-        XCTAssertTrue(element(containing: "Classic Edition", in: app).waitForExistence(timeout: 5), "masthead follows the edition")
+        go(to: "Home", in: app)  // on iPad, Settings replaced Home in the detail column
+        XCTAssertTrue(app.descendants(matching: .any)["masthead-classic"].waitForExistence(timeout: 5), "masthead follows the edition")
     }
 
     func testArticleShowsDisclosureCorrectionUnsupportedNoticeAndSources() {
@@ -254,6 +346,11 @@ final class HCGNewsUITests: XCTestCase {
             swipes += 1
         }
         advanced.tap()
-        XCTAssertTrue(element(containing: "On this device", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Advanced"].waitForExistence(timeout: 5), "Advanced settings open")
+        // The section may be below the fold on smaller iPhones; lists create rows as they scroll in.
+        let onDevice = element(containing: "On this device", in: app)
+        var down = 0
+        while !onDevice.exists && down < 6 { app.swipeUp(); down += 1 }
+        XCTAssertTrue(onDevice.waitForExistence(timeout: 5))
     }
 }

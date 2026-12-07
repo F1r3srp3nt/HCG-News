@@ -1,11 +1,13 @@
 import SwiftUI
 
-// The HCG News brand, as on news.hakmicapitalgroup.com:
-// [HCG logo] | News — the edition's official HCG logo (transparent; dark lettering in
-// Light, silver in Dark), a hairline vertical separator, and "News" in italic Newsreader.
-// The logo artwork is shown at its own proportions and never re-drawn or stretched.
+// The HCG News brand.
+// - Future Edition: the official HCG NEWS wordmark (Resources › HCGNewsWordmark), the transparent
+//   artwork with its metallic lettering and cyan glow. It is shown at its own proportions and is
+//   never recoloured, stretched, blended or placed on a plate.
+// - Classic Edition: the classic metallic HCG logo, a hairline and "News" in italic Newsreader.
+// On Home there is exactly one masthead: the wordmark in the navigation bar.
 
-/// The edition's official HCG logo.
+/// The edition's HCG logo on its own (Classic wordmark, attribution).
 struct HCGMark: View {
     var height: CGFloat = 28
     @Environment(\.edition) private var edition
@@ -20,103 +22,96 @@ struct HCGMark: View {
     }
 }
 
-/// "HCG | News": logo, separator, italic serif wordmark.
+/// The publication wordmark for the current edition. VoiceOver reads "HCG News".
 struct NewsWordmark: View {
+    /// Height of the Classic HCG mark; the Future wordmark is drawn at 1.5× this (it includes its glow).
     var logoHeight: CGFloat = 28
-    /// What VoiceOver reads for the logo and wordmark.
-    var accessibilityName = "HCG News"
+    /// Grows with Dynamic Type up to 1.6×. Off where the space is fixed, such as the navigation bar.
+    var scalesWithText = true
+    @Environment(\.edition) private var edition
     @ScaledMetric(relativeTo: .title) private var scale: CGFloat = 1
 
+    /// Width ÷ height of the official artwork as bundled (trimmed to its glow).
+    static let officialAspectRatio: CGFloat = 1571.0 / 360.0
+
     var body: some View {
-        let h = min(logoHeight * scale, logoHeight * 1.6)
-        HStack(alignment: .center, spacing: h * 0.33) {
-            HCGMark(height: h)
-            Rectangle()
-                .fill(Palette.separator)
-                .frame(width: 1, height: h * 0.9)
-            Text("News")
-                .font(Self.wordmarkFont(size: h * 0.82))
-                .foregroundStyle(Palette.primaryText)
-                .fixedSize()
+        let h = scalesWithText ? min(logoHeight * scale, logoHeight * 1.6) : logoHeight
+        Group {
+            if edition == .future {
+                Image("HCGNewsWordmark")
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(Self.officialAspectRatio, contentMode: .fit)
+                    .frame(maxWidth: h * 1.5 * Self.officialAspectRatio, maxHeight: h * 1.5)
+            } else {
+                HStack(alignment: .center, spacing: h * 0.33) {
+                    HCGMark(height: h)
+                    Rectangle()
+                        .fill(Palette.separator)
+                        .frame(width: 1, height: h * 0.9)
+                    Text("News")
+                        // In fixed spaces (the navigation bar) the word still follows the reader's text
+                        // size, up to Extra Large so it can't outgrow the bar; elsewhere it follows the
+                        // logo, which itself scales with text size.
+                        .font(Self.wordmarkFont(size: h * 0.82, relativeTo: scalesWithText ? nil : .body))
+                        .dynamicTypeSize(...(scalesWithText ? DynamicTypeSize.accessibility5 : .xLarge))
+                        .foregroundStyle(Palette.primaryText)
+                        .fixedSize()
+                }
+            }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityName)
+        .accessibilityLabel("HCG News")
+        .accessibilityAddTraits(.isImage)
     }
 
     /// Italic Newsreader at the logo's scale (the system italic serif if it can't load).
-    static func wordmarkFont(size: CGFloat) -> Font {
+    static func wordmarkFont(size: CGFloat, relativeTo style: Font.TextStyle? = nil) -> Font {
         let name = BrandFonts.newsreader(.regular, italic: true)
+        if let style {
+            return BrandFonts.available(name) ? .custom(name, size: size, relativeTo: style) : .system(style, design: .serif).italic()
+        }
         return BrandFonts.available(name) ? .custom(name, fixedSize: size) : .system(size: size, design: .serif).italic()
     }
 }
 
-/// The publication masthead at the top of Home, after the website's header and hero.
-struct Masthead: View {
+/// The one masthead on Home: the wordmark in the navigation bar, beside the account button.
+struct CompactMasthead: View {
+    @Environment(\.edition) private var edition
+
+    var body: some View {
+        NewsWordmark(logoHeight: 21, scalesWithText: false)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("masthead-\(edition.rawValue)")
+    }
+}
+
+/// The quiet line above the feed: today's date and the publisher.
+struct HomeDateline: View {
+    var body: some View {
+        Text("\(NewsDate.day(Date())) · A Hakmi Capital Group publication")
+            .font(Typography.sans(.caption))
+            .foregroundStyle(Palette.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The publication's promise, from the website's hero. On Home it sits after the stories,
+/// not above them. Classic: the "HCG News." wordmark. Future: the command-centre backdrop.
+struct BrandPanel: View {
     @Environment(\.edition) private var edition
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Date line, header tagline and edition label.
-            dateLine
-                .padding(.vertical, 8)
-            Rectangle().fill(Palette.separator).frame(height: 1).accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 6) {
-                // The masthead's heading; it names the edition, which Classic doesn't show as text.
-                NewsWordmark(logoHeight: sizeClass == .regular ? 40 : 32,
-                             accessibilityName: "HCG News, \(edition.editionName)")
-                    .accessibilityAddTraits(.isHeader)
-                Text("A HAKMI CAPITAL GROUP PUBLICATION")
-                    .font(Typography.sans(.caption2, weight: .medium))
-                    .tracking(0.6)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.top, 16)
-
-            hero
-                .padding(.top, 18)
-        }
-        .padding(.horizontal, sizeClass == .regular ? 32 : 16)
-        .padding(.bottom, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var dateLine: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(spacing: 10))
-        return layout {
-            Text(NewsDate.day(Date()))
-                .font(Typography.sans(.caption))
-                .foregroundStyle(Palette.secondaryText)
-            if edition == .future {
-                Label {
-                    Text(edition.editionName.uppercased())
-                } icon: {
-                    Image(systemName: "dot.radiowaves.left.and.right")
-                        .foregroundStyle(Palette.accent)
-                }
-                .font(Typography.kicker)
-                .foregroundStyle(Palette.silver)
-            }
-            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-        }
-    }
-
-    /// Classic: the "HCG News." wordmark hero. Future: the command-centre backdrop.
-    @ViewBuilder
-    private var hero: some View {
         let content = VStack(alignment: .leading, spacing: 8) {
             Text("HAKMI CAPITAL GROUP")
                 .font(Typography.kicker)
                 .foregroundStyle(Palette.accent)
             if edition == .classic {
                 (Text("HCG News") + Text(".").foregroundColor(Palette.accent))
-                    .font(Typography.headline(sizeClass == .regular ? .largeTitle : .title, weight: .medium))
+                    .font(Typography.headline(.title2, weight: .medium))
                     .foregroundStyle(Palette.primaryText)
             }
             Text("The future of information.")
@@ -131,7 +126,7 @@ struct Masthead: View {
 
         if edition == .future {
             content
-                .padding(.vertical, sizeClass == .regular ? 36 : 24)
+                .padding(.vertical, sizeClass == .regular ? 28 : 20)
                 .padding(.horizontal, 16)
                 .background { FutureBackdrop() }
                 .clipShape(RoundedRectangle(cornerRadius: edition.cornerRadius, style: .continuous))
@@ -139,11 +134,10 @@ struct Masthead: View {
                     .strokeBorder(Palette.separator, lineWidth: 1))
         } else {
             content
-                .padding(.vertical, 8)
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(Palette.primaryText).frame(height: 2).offset(y: 10).accessibilityHidden(true)
+                .padding(.vertical, 12)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(Palette.primaryText).frame(height: 2).accessibilityHidden(true)
                 }
-                .padding(.bottom, 10)
         }
     }
 }
@@ -158,7 +152,7 @@ struct FutureBackdrop: View {
             Image("FutureCommandCenter")
                 .resizable()
                 .aspectRatio(contentMode: .fill)
-                // An even scrim first, so the hero text keeps at least 4.5:1 over the brightest
+                // An even scrim first, so the text keeps at least 4.5:1 over the brightest
                 // part of the artwork; then the website's left-to-right and bottom shading.
                 .overlay(Color.black.opacity(0.5))
                 .overlay(
@@ -174,13 +168,6 @@ struct FutureBackdrop: View {
             }
             .accessibilityHidden(true)
         }
-    }
-}
-
-/// A compact title for navigation bars: "HCG | News".
-struct CompactMasthead: View {
-    var body: some View {
-        NewsWordmark(logoHeight: 20)
     }
 }
 

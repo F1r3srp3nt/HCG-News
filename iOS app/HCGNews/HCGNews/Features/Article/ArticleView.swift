@@ -49,6 +49,8 @@ struct ArticleView: View {
             }
             .scrollPosition(id: $position, anchor: .top)
         }
+        .contentMargins(.bottom, 16, for: .scrollContent)
+        .tabBarLegibleOverContent()
         .screenBackground()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }

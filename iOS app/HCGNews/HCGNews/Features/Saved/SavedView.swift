@@ -55,6 +55,8 @@ struct SavedView: View {
             }
             storage(saved)
         }
+        .contentMargins(.bottom, 16, for: .scrollContent)
+        .tabBarLegibleOverContent()
         .screenBackground()
         .navigationTitle("Saved")
         .task {

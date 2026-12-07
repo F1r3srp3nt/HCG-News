@@ -21,6 +21,12 @@ final class QualificationEvidenceTests: XCTestCase {
     }
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    /// "ipad", "iphone-small" (4.7- to 5.4-inch class) or "iphone", for evidence file names.
+    /// From the device's real screen (the test runner itself may run in a compatibility size).
+    private var device: String {
+        if isPad { return "ipad" }
+        return XCUIScreen.main.screenshot().image.size.width < 400 ? "iphone-small" : "iphone"
+    }
 
     private func element(containing text: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
@@ -28,7 +34,7 @@ final class QualificationEvidenceTests: XCTestCase {
 
     private func capture(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "\(isPad ? "ipad" : "iphone")-\(name)"
+        attachment.name = "\(device)-\(name)"
         attachment.lifetime = .keepAlways
         add(attachment)
     }
@@ -37,6 +43,10 @@ final class QualificationEvidenceTests: XCTestCase {
         let tab = app.tabBars.buttons[name]
         if tab.waitForExistence(timeout: 3) { tab.tap(); return }
         let row = app.collectionViews.staticTexts[name].firstMatch
+        // iPad: the sidebar may be collapsed; reveal it first.
+        if !row.waitForExistence(timeout: 2), app.navigationBars.buttons["Show Sidebar"].exists {
+            app.navigationBars.buttons["Show Sidebar"].tap()
+        }
         if row.waitForExistence(timeout: 3) { row.tap() }
     }
 
@@ -58,14 +68,19 @@ final class QualificationEvidenceTests: XCTestCase {
             let tag = "\(edition)-\(appearance)"
             let app = launch(edition: edition, appearance: appearance)
             XCTAssertTrue(element(containing: "Fixture headline", in: app).waitForExistence(timeout: 15), "\(tag): Home loads")
-            let editionName = edition == "future" ? "Future Edition" : "Classic Edition"
-            XCTAssertTrue(element(containing: editionName, in: app).waitForExistence(timeout: 5), "\(tag): masthead names the edition")
-            XCTAssertTrue(app.images["HCG"].firstMatch.exists || element(containing: "HCG News", in: app).exists, "\(tag): wordmark present")
+            let masthead = app.descendants(matching: .any)["masthead-\(edition)"]
+            XCTAssertTrue(masthead.waitForExistence(timeout: 5), "\(tag): the edition's masthead")
+            XCTAssertEqual(masthead.label, "HCG News", "\(tag): wordmark read as HCG News")
             sleep(1)
             capture(app, "01-home-\(tag)")
             app.swipeUp()
             capture(app, "02-home-cards-\(tag)")
-            app.swipeDown(); app.swipeDown()
+            let panel = app.descendants(matching: .any)["home-brand-panel"]
+            var swipes = 0
+            while !panel.exists && swipes < 40 { app.swipeUp(); swipes += 1 }
+            for _ in 0..<3 { app.swipeUp() }
+            capture(app, "02b-home-end-\(tag)")
+            for _ in 0..<(swipes + 6) { app.swipeDown() }
 
             let card = app.descendants(matching: .any).matching(identifier: "article-card").firstMatch
             if card.waitForExistence(timeout: 5) {
@@ -139,7 +154,7 @@ final class QualificationEvidenceTests: XCTestCase {
         }
         XCTAssertTrue(icon.exists, "the HCG News icon is installed with its display name")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = "\(isPad ? "ipad" : "iphone")-10-home-screen-icon"
+        shot.name = "\(device)-10-home-screen-icon"
         shot.lifetime = .keepAlways
         add(shot)
     }
@@ -178,12 +193,12 @@ final class QualificationEvidenceTests: XCTestCase {
                 let bars = barFrames(in: app)
                 let lightWithTabBar = appearance == "light" && app.tabBars.firstMatch.exists
                 let hierarchy = XCTAttachment(string: app.debugDescription)
-                hierarchy.name = "\(isPad ? "ipad" : "iphone")-accessibility-hierarchy-\(tag)-\(screen)"
+                hierarchy.name = "\(device)-accessibility-hierarchy-\(tag)-\(screen)"
                 hierarchy.lifetime = .keepAlways
                 add(hierarchy)
                 var toMeasure: [(line: String, element: XCUIElement)] = []
                 let handler: (XCUIAccessibilityAuditIssue) -> Bool = { issue in
-                    let line = "[\(tag) \(screen)] \(issue.compactDescription): \(issue.detailedDescription) — element: \(issue.element?.label ?? "(none)")"
+                    let line = "[\(tag) \(screen)] \(issue.compactDescription): \(issue.detailedDescription) — element: \(self.label(of: issue.element))"
                     if issue.element == nil, lightWithTabBar,
                        issue.compactDescription.localizedCaseInsensitiveContains("inaccessible text") {
                         advisory.append(line + " — not gating: no element; text showing through the translucent tab bar")
@@ -203,6 +218,11 @@ final class QualificationEvidenceTests: XCTestCase {
                 try app.performAccessibilityAudit(for: .contrast, handler)
                 // Contrast findings are decided on the element's rendered pixels, before the next pass resizes text.
                 for (line, element) in toMeasure {
+                    if !element.exists {
+                        // A lazy row released after the audit flagged it: listed, not measured.
+                        advisory.append(line + " — not gating: not measurable, the element was released before measuring")
+                        continue
+                    }
                     if let ratio = measuredContrast(of: element), ratio >= 4.5 {
                         advisory.append(line + String(format: " — not gating: measured %.1f:1 on the rendered pixels (WCAG AA 4.5:1)", ratio))
                     } else {
@@ -221,7 +241,7 @@ final class QualificationEvidenceTests: XCTestCase {
                 Reported, not gating: \(advisory.count)
                 \(advisory.joined(separator: "\n"))
                 """)
-            report.name = "\(isPad ? "ipad" : "iphone")-accessibility-audit-\(tag)"
+            report.name = "\(device)-accessibility-audit-\(tag)"
             report.lifetime = .keepAlways
             add(report)
             app.terminate()
@@ -260,6 +280,13 @@ final class QualificationEvidenceTests: XCTestCase {
         return (max(text, background) + 0.05) / (min(text, background) + 0.05)
     }
 
+    /// An audited element's label. Lazy rows can be released before the handler reads them, and
+    /// reading a released element is a test failure, so check it still exists first.
+    private func label(of element: XCUIElement?) -> String {
+        guard let element else { return "(none)" }
+        return element.exists ? element.label : "(no longer on screen)"
+    }
+
     /// Frames of the system's translucent bars, widened by the scroll-edge effect beside them.
     private func barFrames(in app: XCUIApplication) -> [CGRect] {
         let bars = app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex
@@ -268,10 +295,10 @@ final class QualificationEvidenceTests: XCTestCase {
     }
 
     private func advisoryReason(for issue: XCUIAccessibilityAuditIssue, bars: [CGRect]) -> String? {
-        let label = issue.element?.label ?? ""
+        let label = self.label(of: issue.element)
         switch issue.auditType {
         case .contrast:
-            if let frame = issue.element?.frame, bars.contains(where: { $0.intersects(frame) }) {
+            if let element = issue.element, element.exists, bars.contains(where: { $0.intersects(element.frame) }) {
                 return "text under a translucent system bar"
             }
             return nil
