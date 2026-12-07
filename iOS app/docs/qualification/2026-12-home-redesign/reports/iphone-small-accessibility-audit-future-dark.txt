@@ -1,0 +1,22 @@
+Accessibility audit, future-dark
+Failing findings: 0
+
+
+Reported, not gating: 17
+[future-dark home] Contrast failed: Contrast failed for SwiftUI.AccessibilityNode — element: DEVELOPMENT FIXTURES — not live reporting — not gating: text under a translucent system bar
+[future-dark home] Contrast failed: Contrast failed for SwiftUI.AccessibilityNode — element: HCG News — not gating: text under a translucent system bar
+[future-dark home] Contrast failed: Contrast failed for SwiftUI.AccessibilityNode — element: INTERNATIONAL POLITICS (FIXTURE) — not gating: text under a translucent system bar
+[future-dark home] Contrast failed: Contrast failed for SwiftUI.AccessibilityNode — element: · — not gating: measured 10.2:1 on the rendered pixels (WCAG AA 4.5:1)
+[future-dark home] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this SwiftUI.AccessibilityNode — element: Updated 15 seconds ago — not gating: scales with Dynamic Type; checked in the AX-XXXL renders
+[future-dark home] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this SwiftUI.AccessibilityNode — element: (none) — not gating: scales with Dynamic Type; checked in the AX-XXXL renders
+[future-dark home] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this SwiftUI.AccessibilityNode — element: NORWEGIAN POLITICS (FIXTURE) — not gating: scales with Dynamic Type; checked in the AX-XXXL renders
+[future-dark home] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this element — element: (none) — not gating: scales with Dynamic Type; checked in the AX-XXXL renders
+[future-dark home] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this element — element: (none) — not gating: scales with Dynamic Type; checked in the AX-XXXL renders
+[future-dark home] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this SwiftUI.AccessibilityNode — element: LATEST — not gating: scales with Dynamic Type; checked in the AX-XXXL renders
+[future-dark home] Text clipped: Text of this SwiftUI.AccessibilityNode may be clipped at larger Dynamic Type sizes. — element: (none) — not gating: clipping heuristic; checked in the AX-XXXL renders
+[future-dark article] Contrast failed: Contrast failed for SwiftUI.AccessibilityNode — element: DEVELOPMENT FIXTURES — not live reporting — not gating: text under a translucent system bar
+[future-dark article] Contrast failed: Contrast failed for SwiftUI.AccessibilityNode — element: Correction — not gating: text under a translucent system bar
+[future-dark article] Contrast failed: Contrast failed for SwiftUI.AccessibilityNode — element: September 21, 2026 at 2:13 PM — not gating: text under a translucent system bar
+[future-dark article] Contrast failed: Contrast failed for SwiftUI.AccessibilityNode — element: Fixture correction: a date in this placeholder article was corrected. — not gating: text under a translucent system bar
+[future-dark article] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this SwiftUI.AccessibilityNode — element: NORWEGIAN POLITICS (FIXTURE) — not gating: scales with Dynamic Type; checked in the AX-XXXL renders
+[future-dark article] Text clipped: Text of this SwiftUI.AccessibilityNode may be clipped at larger Dynamic Type sizes. — element: NORWEGIAN POLITICS (FIXTURE) — not gating: clipping heuristic; checked in the AX-XXXL renders
