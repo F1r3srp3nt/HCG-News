@@ -1,0 +1,16 @@
+Accessibility audit, classic-light
+Failing findings: 0
+
+
+Reported, not gating: 11
+[classic-light home] Contrast failed: Contrast failed for SwiftUI.AccessibilityNode — element: INTERNATIONAL POLITICS (FIXTURE) — not gating: text under a translucent system bar
+[classic-light home] Contrast failed: Contrast failed for SwiftUI.AccessibilityNode — element: Fixture headline 2: placeholder text for layout testing — not gating: text under a translucent system bar
+[classic-light home] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this SwiftUI.AccessibilityNode — element: BREAKING — not gating: scales with Dynamic Type; checked in the AX-XXXL renders
+[classic-light home] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this SwiftUI.AccessibilityNode — element: News — not gating: brand wordmark (logo)
+[classic-light home] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this SwiftUI.AccessibilityNode — element: NORWEGIAN POLITICS (FIXTURE) — not gating: scales with Dynamic Type; checked in the AX-XXXL renders
+[classic-light home] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this SwiftUI.AccessibilityNode — element: LATEST — not gating: scales with Dynamic Type; checked in the AX-XXXL renders
+[classic-light home] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this SwiftUI.AccessibilityNode — element: Updated 15 seconds ago — not gating: scales with Dynamic Type; checked in the AX-XXXL renders
+[classic-light article] Contrast failed: Contrast failed for SwiftUI.AccessibilityNode — element: Author disclosure — not gating: text under a translucent system bar
+[classic-light article] Contrast failed: Contrast failed for SwiftUI.AccessibilityNode — element: Fixture disclosure. In production this text comes verbatim from the publication's backend for the verified author. — not gating: text under a translucent system bar
+[classic-light article] Dynamic Type font sizes are partially unsupported: User will not be able to change the font size of this SwiftUI.AccessibilityNode — element: NORWEGIAN POLITICS (FIXTURE) — not gating: scales with Dynamic Type; checked in the AX-XXXL renders
+[classic-light article] Text clipped: Text of this SwiftUI.AccessibilityNode may be clipped at larger Dynamic Type sizes. — element: NORWEGIAN POLITICS (FIXTURE) — not gating: clipping heuristic; checked in the AX-XXXL renders
